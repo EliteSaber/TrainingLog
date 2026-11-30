@@ -497,6 +497,250 @@ public sealed class TrainingSessionRepositoryTests
                 .Select(set => (set.Repetitions, set.Weight)));
     }
 
+    /// <summary>Упражнение, повторяющееся в нескольких планах, подтягивается из последнего выполнения, а не из последнего такого же плана.</summary>
+    [Fact]
+    public async Task GetPreviousAnyPlanAsync_БерётПоследнееВыполнениеУпражненияНезависимоОтПлана()
+    {
+        using var database = new TemporaryDatabase();
+        var squat = await AddExerciseAsync(database, "Приседание");
+        var legs = await AddPlanAsync(database, "Ноги", squat);
+        var other = await AddPlanAsync(database, "Верх", squat);
+
+        // Тот же план раньше, другой план позже: план-источник не приоритет.
+        await AddSessionWithSetsAsync(database, new DateOnly(2026, 10, 5), legs, 10, 40m);
+        await AddSessionWithSetsAsync(database, new DateOnly(2026, 10, 8), other, 8, 60m);
+
+        var previous = await database.SessionRepository.GetPreviousAnyPlanAsync([squat.Id], new DateOnly(2026, 10, 10));
+
+        Assert.NotNull(previous);
+        Assert.Equal(new DateOnly(2026, 10, 8), previous.Date);
+
+        var set = Assert.Single(Assert.Single(previous.Exercises).Sets);
+
+        Assert.Equal(8, set.Repetitions);
+        Assert.Equal(60m, set.Weight);
+    }
+
+    /// <summary>Последняя запись с тем же планом не приоритет: берётся последнее упражнение где угодно.</summary>
+    [Fact]
+    public async Task GetPreviousAnyPlanAsync_ПоследнийТакойжеПланНеПриоритет()
+    {
+        using var database = new TemporaryDatabase();
+        var squat = await AddExerciseAsync(database, "Приседание");
+        var legs = await AddPlanAsync(database, "Ноги", squat);
+        var other = await AddPlanAsync(database, "Верх", squat);
+
+        // Такой же план позже, чужой план ещё позже — но упражнения в нём нет: берётся последнее с упражнением.
+        await AddSessionWithSetsAsync(database, new DateOnly(2026, 10, 8), legs, 8, 60m);
+
+        var session = new TrainingSession { Date = new DateOnly(2026, 10, 9), PlanId = other.Id, PlanName = other.Name };
+        session.AddExercise(squat).AddSet(12, 20m);
+        await database.SessionRepository.AddAsync(session);
+
+        var previous = await database.SessionRepository.GetPreviousAnyPlanAsync([squat.Id], new DateOnly(2026, 10, 10));
+
+        Assert.Equal(new DateOnly(2026, 10, 9), previous!.Date);
+        Assert.Null(previous.PlanId); // собранная запись не несёт плана
+        Assert.Equal(12, Assert.Single(Assert.Single(previous.Exercises).Sets).Repetitions);
+    }
+
+    /// <summary>Запись без плана (удалённый из справочника) тоже источник: план не фильтр.</summary>
+    [Fact]
+    public async Task GetPreviousAnyPlanAsync_УчитываютсяЗаписиБезПлана()
+    {
+        using var database = new TemporaryDatabase();
+        var squat = await AddExerciseAsync(database, "Приседание");
+        var plan = await AddPlanAsync(database, "Ноги", squat);
+
+        await AddSessionWithSetsAsync(database, new DateOnly(2026, 10, 5), plan, 8, 60m);
+
+        // Запись без плана, позже, с тем же упражнением.
+        var withoutPlan = new TrainingSession { Date = new DateOnly(2026, 10, 8), PlanName = "День" };
+        withoutPlan.AddExercise(squat).AddSet(6, 70m);
+        await database.SessionRepository.AddAsync(withoutPlan);
+
+        var previous = await database.SessionRepository.GetPreviousAnyPlanAsync([squat.Id], new DateOnly(2026, 10, 10));
+
+        Assert.Equal(new DateOnly(2026, 10, 8), previous!.Date);
+        Assert.Equal(6, Assert.Single(Assert.Single(previous.Exercises).Sets).Repetitions);
+    }
+
+    /// <summary>Иначе «раньше» незаметно превратилось бы в «не позже».</summary>
+    [Fact]
+    public async Task GetPreviousAnyPlanAsync_ДатаИПозже_НеБерутся()
+    {
+        using var database = new TemporaryDatabase();
+        var squat = await AddExerciseAsync(database, "Приседание");
+        var plan = await AddPlanAsync(database, "Ноги", squat);
+
+        var same = new DateOnly(2026, 10, 10);
+
+        await AddSessionWithSetsAsync(database, same, plan, 5, 80m);
+        await AddSessionWithSetsAsync(database, same.AddDays(1), plan, 5, 90m);
+
+        // На ту же дату и позже — не берётся: текущий день не свой источник.
+        Assert.Null(await database.SessionRepository.GetPreviousAnyPlanAsync([squat.Id], same));
+
+        // На следующий день берётся запись самой граничной даты.
+        var previous = await database.SessionRepository.GetPreviousAnyPlanAsync([squat.Id], same.AddDays(1));
+        Assert.Equal(same, previous!.Date);
+    }
+
+    /// <summary>Упражнения вне списка не возвращаются, но история остальных не страдает.</summary>
+    [Fact]
+    public async Task GetPreviousAnyPlanAsync_УпражненияВнеСпискаНеВозвращаются()
+    {
+        using var database = new TemporaryDatabase();
+        var squat = await AddExerciseAsync(database, "Приседание");
+        var bench = await AddExerciseAsync(database, "Жим");
+        var plan = await AddPlanAsync(database, "Всё", squat, bench);
+
+        var session = new TrainingSession { Date = new DateOnly(2026, 10, 8), PlanId = plan.Id, PlanName = plan.Name };
+        session.AddExercise(squat).AddSet(10, 40m);
+        session.AddExercise(bench).AddSet(5, 60m);
+        await database.SessionRepository.AddAsync(session);
+
+        var previous = await database.SessionRepository.GetPreviousAnyPlanAsync([squat.Id], new DateOnly(2026, 10, 10));
+
+        var only = Assert.Single(previous!.Exercises);
+        Assert.Equal(squat.Id, only.ExerciseId);
+    }
+
+    /// <summary>Совпадение — по идентификатору упражнения, а не по названию; неизвестные id не мешают.</summary>
+    [Fact]
+    public async Task GetPreviousAnyPlanAsync_ПоИдентификатору_НеПоНазванию_НеизвестныеПропускаются()
+    {
+        using var database = new TemporaryDatabase();
+        var squat = await AddExerciseAsync(database, "Приседание");
+        var plan = await AddPlanAsync(database, "Ноги", squat);
+
+        await AddSessionWithSetsAsync(database, new DateOnly(2026, 10, 8), plan, 8, 60m);
+
+        // Незнакомый идентификатор в списке — просто нечего подтянуть для него.
+        var previous = await database.SessionRepository.GetPreviousAnyPlanAsync(
+            [squat.Id, int.MaxValue], new DateOnly(2026, 10, 10));
+        Assert.Equal(squat.Id, Assert.Single(previous!.Exercises).ExerciseId);
+
+        // Только незнакомый идентификатор — null, а не совпадение по названию.
+        Assert.Null(await database.SessionRepository.GetPreviousAnyPlanAsync([int.MaxValue], new DateOnly(2026, 10, 10)));
+    }
+
+    /// <summary>Упражнение, удалённое из справочника (нет ссылки), совпадений не даёт.</summary>
+    [Fact]
+    public async Task GetPreviousAnyPlanAsync_БезСсылкиВСправочник_НеМатчится()
+    {
+        using var database = new TemporaryDatabase();
+        var squat = await AddExerciseAsync(database, "Приседание");
+
+        // Запись с тем же названием, но без ссылки на упражнение справочника.
+        var session = new TrainingSession { Date = new DateOnly(2026, 10, 8), PlanName = "День" };
+        session.AddExercise("Приседание").AddSet(8, 60m);
+        await database.SessionRepository.AddAsync(session);
+
+        Assert.Null(await database.SessionRepository.GetPreviousAnyPlanAsync([squat.Id], new DateOnly(2026, 10, 10)));
+    }
+
+    /// <summary>Каждое упражнение — из своего последнего выполнения; дата ответа — самая свежая среди источников.</summary>
+    [Fact]
+    public async Task GetPreviousAnyPlanAsync_ПерУпражненческийИсточник_ДатаСамогоСвежего()
+    {
+        using var database = new TemporaryDatabase();
+        var squat = await AddExerciseAsync(database, "Приседание");
+        var bench = await AddExerciseAsync(database, "Жим");
+        var plan = await AddPlanAsync(database, "Всё", squat, bench);
+
+        // Приседание — недавно и в одном плане, жим — давно в другом.
+        var legs = await AddPlanAsync(database, "Ноги", squat);
+
+        var squatSession = new TrainingSession { Date = new DateOnly(2026, 10, 9), PlanId = legs.Id, PlanName = legs.Name };
+        squatSession.AddExercise(squat).AddSet(8, 60m);
+        await database.SessionRepository.AddAsync(squatSession);
+
+        var benchSession = new TrainingSession { Date = new DateOnly(2026, 10, 3), PlanName = "День" };
+        benchSession.AddExercise(bench).AddSet(5, 70m);
+        await database.SessionRepository.AddAsync(benchSession);
+
+        // План окна не обязан совпадать с источником.
+        var previous = await database.SessionRepository.GetPreviousAnyPlanAsync(
+            [squat.Id, bench.Id], new DateOnly(2026, 10, 10));
+
+        Assert.Equal(2, previous!.Exercises.Count);
+        Assert.Equal(8, previous.Exercises.Single(e => e.ExerciseId == squat.Id).Sets.Single().Repetitions);
+        Assert.Equal(5, previous.Exercises.Single(e => e.ExerciseId == bench.Id).Sets.Single().Repetitions);
+
+        // Самая свежая дата среди источников.
+        Assert.Equal(new DateOnly(2026, 10, 9), previous.Date);
+    }
+
+    /// <summary>Подходы копируются по порядку, примечание и название — тоже; план собранной записи не заполняется.</summary>
+    [Fact]
+    public async Task GetPreviousAnyPlanAsync_ПодходыПоПорядку_ПоляСкопированы_ПланНеЗаполняется()
+    {
+        using var database = new TemporaryDatabase();
+        var squat = await AddExerciseAsync(database, "Приседание");
+        var plan = await AddPlanAsync(database, "Ноги", squat);
+
+        var session = new TrainingSession { Date = new DateOnly(2026, 10, 8), PlanId = plan.Id, PlanName = plan.Name };
+        var entry = session.AddExercise(squat, "держать спину");
+        entry.AddSet(10, 40m);
+        entry.AddSet(8, 45m);
+        await database.SessionRepository.AddAsync(session);
+
+        var previous = await database.SessionRepository.GetPreviousAnyPlanAsync([squat.Id], new DateOnly(2026, 10, 10));
+
+        var only = Assert.Single(previous!.Exercises);
+
+        Assert.Equal(squat.Id, only.ExerciseId);
+        Assert.Equal("Приседание", only.ExerciseName);
+        Assert.Equal("держать спину", only.Notes);
+        Assert.Equal([(10, 40m), (8, 45m)], only.Sets.OrderBy(set => set.Order).Select(set => (set.Repetitions, set.Weight)));
+
+        // Собранная заново запись не несёт плана источника.
+        Assert.Null(previous.PlanId);
+        Assert.Null(previous.Plan);
+    }
+
+    /// <summary>Внутри одной записи при повторе упражнения берётся последнее по номеру выполнения.</summary>
+    [Fact]
+    public async Task GetPreviousAnyPlanAsync_ПовторУпражненияВОднойЗаписи_ПоследнийПоПорядку()
+    {
+        using var database = new TemporaryDatabase();
+        var squat = await AddExerciseAsync(database, "Приседание");
+        var plan = await AddPlanAsync(database, "Ноги", squat);
+
+        var session = new TrainingSession { Date = new DateOnly(2026, 10, 8), PlanId = plan.Id, PlanName = plan.Name };
+
+        session.AddExercise(squat).AddSet(10, 40m);
+        session.AddExercise(squat).AddSet(5, 80m); // повтор того же упражнения позже в дне
+
+        await database.SessionRepository.AddAsync(session);
+
+        var previous = await database.SessionRepository.GetPreviousAnyPlanAsync([squat.Id], new DateOnly(2026, 10, 10));
+
+        var only = Assert.Single(previous!.Exercises);
+        Assert.Equal(5, Assert.Single(only.Sets).Repetitions);
+        Assert.Equal(80m, Assert.Single(only.Sets).Weight);
+    }
+
+    /// <summary>Пустой список упражнений и отсутствие совпадений — null, а не пустая запись.</summary>
+    [Fact]
+    public async Task GetPreviousAnyPlanAsync_СовпаденийНет_ВозвращаетNull()
+    {
+        using var database = new TemporaryDatabase();
+        var squat = await AddExerciseAsync(database, "Приседание");
+        var plan = await AddPlanAsync(database, "Ноги", squat);
+
+        Assert.Null(await database.SessionRepository.GetPreviousAnyPlanAsync([], new DateOnly(2026, 10, 10)));
+        Assert.Null(await database.SessionRepository.GetPreviousAnyPlanAsync([squat.Id], new DateOnly(2026, 10, 10)));
+
+        await AddSessionWithSetsAsync(database, new DateOnly(2026, 10, 8), plan, 8, 60m);
+
+        // Пустой список не «показать всё».
+        Assert.Null(await database.SessionRepository.GetPreviousAnyPlanAsync([], new DateOnly(2026, 10, 10)));
+        // Неположительные идентификаторы не совпадают с ничем.
+        Assert.Null(await database.SessionRepository.GetPreviousAnyPlanAsync([0], new DateOnly(2026, 10, 10)));
+    }
+
     [Fact]
     public async Task DeleteAsync_ЗаписиНет_ВозвращаетFalse()
     {

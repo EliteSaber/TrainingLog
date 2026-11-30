@@ -96,6 +96,9 @@ public sealed class AppSettingsStore
         // только в памяти, файл правят руками, и переписывать его после опечатки не нужно.
         settings.NotesExpansion = NotesExpansionRules.Normalize(settings.NotesExpansion);
 
+        // Источник подтягивания значений — тем же договором, что и примечание.
+        settings.PreviousValuesSource = PreviousValuesSourceRules.Normalize(settings.PreviousValuesSource);
+
         // «Hotkeys»: null JSON-десериализатор пишет и поверх инициализатора AppSettings, и
         // дальше HotkeyService упал бы на null-источнике. Умолчание вместо секции — тот же
         // договор, что у DaysCount вне диапазона: значение в памяти заменяется, файл не трогается.

@@ -928,6 +928,81 @@ public sealed class SettingsViewModelTests
         Assert.Contains(nameof(SettingsViewModel.SelectedNotesExpansion), notified);
     }
 
+    /// <summary>Источник подтягивания открывается на сохранённом: иначе первое сохранение снесло бы выбор.</summary>
+    [Fact]
+    public void ИсточникПодтягивания_ОткрываетсяНаСохранённом()
+    {
+        using var settings = new TemporarySettings();
+        settings.Store.Save(new AppSettings
+        {
+            PreviousValuesSource = PreviousValuesSourceRules.AnyPlan,
+        });
+
+        var viewModel = new SettingsViewModel(settings.Store);
+
+        Assert.Equal(PreviousValuesSourceRules.AnyPlan, viewModel.SelectedPreviousValuesSource.Value);
+    }
+
+    /// <summary>Записи в файле нет — «только из такого же плана»: тот же выбор, что и у окна дня без настройки.</summary>
+    [Fact]
+    public void ИсточникПодтягивания_БезЗаписи_Умолчание()
+    {
+        using var settings = new TemporarySettings();
+
+        var viewModel = new SettingsViewModel(settings.Store);
+
+        Assert.Equal(PreviousValuesSourceRules.Default, viewModel.SelectedPreviousValuesSource.Value);
+    }
+
+    /// <summary>Пунктов два: только из такого же плана или из любого для одинаковых упражнений.</summary>
+    [Fact]
+    public void ИсточникПодтягивания_ДваПункта()
+    {
+        using var settings = new TemporarySettings();
+
+        var viewModel = new SettingsViewModel(settings.Store);
+
+        Assert.Equal(
+            [PreviousValuesSourceRules.SamePlan, PreviousValuesSourceRules.AnyPlan],
+            viewModel.PreviousValuesSourceOptions.Select(option => option.Value));
+    }
+
+    /// <summary>Выбранный источник пишется тем же «Сохранить», что и остальные настройки.</summary>
+    [Fact]
+    public void Save_ВыбранныйИсточникПодтягивания_ПишетсяВФайл()
+    {
+        using var settings = new TemporarySettings();
+        var viewModel = new SettingsViewModel(settings.Store)
+        {
+            SelectedPreviousValuesSource = new PreviousValuesSourceOption(
+                PreviousValuesSourceRules.AnyPlan,
+                "Из любого плана для одинаковых упражнений"),
+        };
+
+        viewModel.SaveCommand.Execute(null);
+
+        Assert.Equal(
+            PreviousValuesSourceRules.AnyPlan,
+            new AppSettingsStore(settings.FilePath).Load().PreviousValuesSource);
+    }
+
+    /// <summary>Смена выбора поднимает уведомление: окно по нему не остаётся с прежней подписью.</summary>
+    [Fact]
+    public void ИсточникПодтягивания_Смена_Уведомляет()
+    {
+        using var settings = new TemporarySettings();
+        var viewModel = new SettingsViewModel(settings.Store);
+
+        var notified = new List<string?>();
+        viewModel.PropertyChanged += (_, args) => notified.Add(args.PropertyName);
+
+        viewModel.SelectedPreviousValuesSource = new PreviousValuesSourceOption(
+            PreviousValuesSourceRules.AnyPlan,
+            "Из любого плана для одинаковых упражнений");
+
+        Assert.Contains(nameof(SettingsViewModel.SelectedPreviousValuesSource), notified);
+    }
+
     /// <summary>Строки размеров: по одной на каждое окно приложения.</summary>
     [Fact]
     public void Размеры_БезЗаписиВФайле_ИзКаталога()

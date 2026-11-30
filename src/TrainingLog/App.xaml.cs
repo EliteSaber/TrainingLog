@@ -108,14 +108,20 @@ public partial class App : Application
                 hotkeys),
             // Окно дня одно на добавление и на правку: какая это запись, модель узнаёт по дате,
             // поэтому фабрика одна, а null означает сегодняшний день.
-            // Настройка примечания читается здесь, при открытии окна: сохранение параметров при
-            // уже открытом окне дня подействует на следующее открытие.
-            day => new AddDayWindow(new AddDayViewModel(
-                provider.GetRequiredService<ITrainingSessionRepository>(),
-                provider.GetRequiredService<ITrainingPlanRepository>(),
-                day,
-                provider.GetRequiredService<AppSettingsStore>().Load().NotesExpansion),
-                hotkeys),
+            // Настройки примечания и источника подтягивания читаются здесь, при открытии окна:
+            // сохранение параметров при уже открытом окне дня подействует на следующее открытие.
+            day =>
+            {
+                var daySettings = provider.GetRequiredService<AppSettingsStore>().Load();
+
+                return new AddDayWindow(new AddDayViewModel(
+                    provider.GetRequiredService<ITrainingSessionRepository>(),
+                    provider.GetRequiredService<ITrainingPlanRepository>(),
+                    day,
+                    daySettings.NotesExpansion,
+                    daySettings.PreviousValuesSource),
+                    hotkeys);
+            },
             () => new SettingsWindow(new SettingsViewModel(
                 provider.GetRequiredService<AppSettingsStore>(),
                 provider.GetRequiredService<FontCatalog>()),

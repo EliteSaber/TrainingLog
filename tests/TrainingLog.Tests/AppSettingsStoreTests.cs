@@ -346,6 +346,64 @@ public sealed class AppSettingsStoreTests
             settings.Store.Load().NotesExpansion);
     }
 
+    /// <summary>Источник подтягивания из файла читается: значение доезжает до модели как есть.</summary>
+    [Fact]
+    public void Load_ИсточникПодтягиванияИзФайла_Читается()
+    {
+        using var settings = new TemporarySettings();
+        settings.Write("""{"PreviousValuesSource": "AnyPlan"}""");
+
+        var loaded = settings.Store.Load();
+
+        Assert.Equal(PreviousValuesSourceRules.AnyPlan, loaded.PreviousValuesSource);
+    }
+
+    /// <summary>Источника в файле нет — умолчание: «не записано» значит «только из такого же плана».</summary>
+    [Fact]
+    public void Load_ИсточникаПодтягиванияНет_Умолчание()
+    {
+        using var settings = new TemporarySettings();
+        settings.Write("""{"DaysCount": 5}""");
+
+        var loaded = settings.Store.Load();
+
+        Assert.Equal(PreviousValuesSourceRules.Default, loaded.PreviousValuesSource);
+    }
+
+    /// <summary>
+    /// Негодное значение откатывается к умолчанию в памяти, а файл не переписывается — тот же
+    /// договор, что у примечания.
+    /// </summary>
+    [Fact]
+    public void Load_НегодныйИсточникПодтягивания_ОткатываетсяКУмолчанию_ФайлНеПереписывается()
+    {
+        const string content = """{"PreviousValuesSource": "Из любого плана"}""";
+
+        using var settings = new TemporarySettings();
+        settings.Write(content);
+
+        var loaded = settings.Store.Load();
+
+        Assert.Equal(PreviousValuesSourceRules.Default, loaded.PreviousValuesSource);
+        Assert.Equal(content, File.ReadAllText(settings.FilePath));
+    }
+
+    /// <summary>Сохранённое значение возвращается из файла тем же: круг «записали — прочитали».</summary>
+    [Fact]
+    public void Save_ИсточникПодтягивания_ВозвращаетсяИзФайла()
+    {
+        using var settings = new TemporarySettings();
+
+        Assert.True(settings.Store.Save(new AppSettings
+        {
+            PreviousValuesSource = PreviousValuesSourceRules.AnyPlan,
+        }));
+
+        Assert.Equal(
+            PreviousValuesSourceRules.AnyPlan,
+            settings.Store.Load().PreviousValuesSource);
+    }
+
     /// <summary>Отступы при записи: в файл заглядывают глазами, когда правят руками.</summary>
     [Fact]
     public void Save_ПишетJsonСОтступами()

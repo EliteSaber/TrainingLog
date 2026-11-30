@@ -443,6 +443,60 @@ public async Task SaveAndCloseCommand_СохраняетИПроситЗакры
 }
 
 /// <summary>
+/// Saved поднимается ДО Accepted. Окно на Accepted закрывается и снимает подписки; Saved после
+/// Close() никем не слушается, и «Сохранить и закрыть» не перечитывает журнал. SavedChanged →
+/// DaySaved → перечитка должно стартовать до закрытия.
+/// </summary>
+[Fact]
+public async Task SaveAndCloseCommand_SavedПоднимаетсяДоАccepted()
+{
+    using var database = new TemporaryDatabase();
+    var day = new DateOnly(2026, 10, 5);
+    var plan = await CreatePlanAsync(database, "Ноги", "Приседание");
+
+    var viewModel = await CreateReadyToSaveAsync(database, day, plan);
+    var notifications = TrackNotifications(viewModel);
+
+    await viewModel.SaveAndCloseCommand.ExecuteAsync(null);
+
+    var saved = notifications.IndexOf(nameof(AddDayViewModel.Saved));
+    var accepted = notifications.IndexOf(nameof(AddDayViewModel.Accepted));
+
+    Assert.True(saved >= 0, "Saved не поднят");
+    Assert.True(accepted >= 0, "Accepted не поднят");
+    Assert.True(saved < accepted, "Saved обязан прийти до Accepted");
+}
+
+/// <summary>Тот же порядок в режиме правки существующего дня (UpdateAsync).</summary>
+[Fact]
+public async Task SaveAndCloseCommand_ПравкаДня_SavedПоднимаетсяДоАccepted()
+{
+    using var database = new TemporaryDatabase();
+    var day = new DateOnly(2026, 10, 5);
+    var plan = await CreatePlanAsync(database, "Ноги", "Приседание");
+
+    // Запись за день уже есть — окно в режиме правки.
+    var stored = new TrainingSession { Date = day, PlanId = plan.Id, PlanName = plan.Name };
+    stored.AddExercise(plan.Exercises[0]).AddSet(8, 60m);
+    await database.SessionRepository.AddAsync(stored);
+
+    var viewModel = await CreateInitializedAsync(database);
+    await LoadDayAsync(viewModel, day);
+    await WaitUntilAsync(() => !viewModel.IsLoading);
+
+    var notifications = TrackNotifications(viewModel);
+
+    await viewModel.SaveAndCloseCommand.ExecuteAsync(null);
+
+    var saved = notifications.IndexOf(nameof(AddDayViewModel.Saved));
+    var accepted = notifications.IndexOf(nameof(AddDayViewModel.Accepted));
+
+    Assert.True(saved >= 0, "Saved не поднят");
+    Assert.True(accepted >= 0, "Accepted не поднят");
+    Assert.True(saved < accepted, "Saved обязан прийти до Accepted");
+}
+
+/// <summary>
 /// Через «Сохранить» без закрытия идентификатор записи тоже должен доехать до модели: при нулевом
 /// второе сохранение ушло бы в <c>AddAsync</c> и упало бы на внешнем ключе или на занятой дате.
 /// </summary>
@@ -2977,5 +3031,179 @@ private static async Task<TrainingPlan> CreatePlanAsync(
         }
 
         return exercises;
+    }
+
+    /// <summary>
+    /// Источник «из любого плана»: упражнение, повторяющееся в нескольких планах, подтягивается
+    /// из последнего выполнения независимо от плана, а не из последней записи с тем же планом.
+    /// </summary>
+    [Fact]
+    public async Task ИсточникЛюбойПлан_УпражнениеИзДругогоПлана_Подтягивается()
+    {
+        using var database = new TemporaryDatabase();
+        using var culture = CultureScope.Use("ru-RU");
+
+        // Одно упражнение из справочника входит в оба плана — общий случай повтора в планах.
+        var squat = new Exercise { Name = "Приседание" };
+        var bench = new Exercise { Name = "Жим" };
+        Assert.Equal(AddExerciseOutcome.Added, await database.Repository.AddAsync(squat));
+        Assert.Equal(AddExerciseOutcome.Added, await database.Repository.AddAsync(bench));
+
+        var legs = await CreatePlanAsync(database, "Ноги", squat);
+        var upper = await CreatePlanAsync(database, "Верх", squat, bench);
+
+        var day = new DateOnly(2026, 10, 10);
+
+        // С тем же планом, что сейчас выбран, — раньше и без приседания.
+        var upperSession = new TrainingSession { Date = new DateOnly(2026, 10, 8), PlanId = upper.Id, PlanName = upper.Name };
+        upperSession.AddExercise(bench).AddSet(5, 60m);
+        await database.SessionRepository.AddAsync(upperSession);
+
+        // Последнее выполнение приседания — в другом плане, позже не бывает (дата уникальна).
+        var legsSession = new TrainingSession { Date = new DateOnly(2026, 10, 5), PlanId = legs.Id, PlanName = legs.Name };
+        legsSession.AddExercise(squat).AddSet(10, 40m);
+        await database.SessionRepository.AddAsync(legsSession);
+
+        var viewModel = new AddDayViewModel(
+            database.SessionRepository,
+            database.PlanRepository,
+            previousValuesSource: PreviousValuesSourceRules.AnyPlan);
+
+        await viewModel.InitializeCommand.ExecuteAsync(null);
+        await LoadDayAsync(viewModel, day);
+
+        viewModel.SelectedPlan = upper;
+
+        await WaitUntilAsync(() => !viewModel.IsLoading);
+
+        var squatRow = viewModel.Exercises.Single(row => row.Name == "Приседание");
+
+        // Приседание подтянуто из последнего выполнения в другом плане.
+        var set = Assert.Single(squatRow.Sets);
+        Assert.Equal("40", set.WeightText);
+        Assert.Equal("10", set.RepetitionPlaceholder);
+
+        // Жим — из последней записи с тем же планом.
+        var benchRow = viewModel.Exercises.Single(row => row.Name == "Жим");
+        Assert.Equal("60", Assert.Single(benchRow.Sets).WeightText);
+
+        // Дата источника — самая свежая среди источников.
+        Assert.Equal("(на основе 08 октября 2026 [чт])", viewModel.PulledFromDateText);
+    }
+
+    /// <summary>
+    /// При «только из такого же плана» (умолчание) последняя запись другого плана не источник:
+    /// поведение не меняется.
+    /// </summary>
+    [Fact]
+    public async Task ИсточникТакойжеПлан_УпражнениеИзДругогоПлана_НеПодтягивается()
+    {
+        using var database = new TemporaryDatabase();
+
+        var squat = new Exercise { Name = "Приседание" };
+        var bench = new Exercise { Name = "Жим" };
+        Assert.Equal(AddExerciseOutcome.Added, await database.Repository.AddAsync(squat));
+        Assert.Equal(AddExerciseOutcome.Added, await database.Repository.AddAsync(bench));
+
+        var legs = await CreatePlanAsync(database, "Ноги", squat);
+        var upper = await CreatePlanAsync(database, "Верх", squat, bench);
+
+        var day = new DateOnly(2026, 10, 10);
+
+        var upperSession = new TrainingSession { Date = new DateOnly(2026, 10, 8), PlanId = upper.Id, PlanName = upper.Name };
+        upperSession.AddExercise(bench).AddSet(5, 60m);
+        await database.SessionRepository.AddAsync(upperSession);
+
+        var legsSession = new TrainingSession { Date = new DateOnly(2026, 10, 5), PlanId = legs.Id, PlanName = legs.Name };
+        legsSession.AddExercise(squat).AddSet(10, 40m);
+        await database.SessionRepository.AddAsync(legsSession);
+
+        // Умолчание — SamePlan: параметр не передаётся.
+        var viewModel = new AddDayViewModel(database.SessionRepository, database.PlanRepository);
+
+        await viewModel.InitializeCommand.ExecuteAsync(null);
+        await LoadDayAsync(viewModel, day);
+
+        viewModel.SelectedPlan = upper;
+
+        await WaitUntilAsync(() => !viewModel.IsLoading);
+
+        // Последняя запись с тем же планом (08.10) без приседания — приседание пусто,
+        // а не подтянуто из другого плана.
+        var squatRow = viewModel.Exercises.Single(row => row.Name == "Приседание");
+        var set = Assert.Single(squatRow.Sets);
+        Assert.Equal(string.Empty, set.WeightText);
+        Assert.False(set.HasRepetitionPlaceholder);
+
+        // Жим — из последней записи с тем же планом.
+        var benchRow = viewModel.Exercises.Single(row => row.Name == "Жим");
+        Assert.Equal("60", Assert.Single(benchRow.Sets).WeightText);
+    }
+
+    /// <summary>На правке дня «из любого плана» ставит подсказки в нулевые поля из последнего выполнения независимо от плана.</summary>
+    [Fact]
+    public async Task ИсточникЛюбойПлан_ПравкаДня_ПодсказкиНезависимоОтПлана()
+    {
+        using var database = new TemporaryDatabase();
+
+        var squat = new Exercise { Name = "Приседание" };
+        Assert.Equal(AddExerciseOutcome.Added, await database.Repository.AddAsync(squat));
+
+        var legs = await CreatePlanAsync(database, "Ноги", squat);
+        var upper = await CreatePlanAsync(database, "Верх", squat);
+
+        var day = new DateOnly(2026, 10, 10);
+
+        // Источник — в другом плане, раньше.
+        var legsSession = new TrainingSession { Date = new DateOnly(2026, 10, 5), PlanId = legs.Id, PlanName = legs.Name };
+        legsSession.AddExercise(squat).AddSet(10, 40m);
+        await database.SessionRepository.AddAsync(legsSession);
+
+        // Запись текущего дня с тем же планом, но нулевыми полями: правка дня.
+        var current = new TrainingSession { Date = day, PlanId = upper.Id, PlanName = upper.Name };
+        current.AddExercise(squat).AddSet(0, 0m);
+        await database.SessionRepository.AddAsync(current);
+
+        var viewModel = new AddDayViewModel(
+            database.SessionRepository,
+            database.PlanRepository,
+            previousValuesSource: PreviousValuesSourceRules.AnyPlan);
+
+        await viewModel.InitializeCommand.ExecuteAsync(null);
+        await LoadDayAsync(viewModel, day);
+
+        viewModel.SelectedPlan = upper;
+
+        await WaitUntilAsync(() => !viewModel.IsLoading);
+
+        // На правке текущая запись не источник (строго раньше дня), подсказка — из последнего
+        // выполнения в другом плане.
+        var squatRow = viewModel.Exercises.Single(row => row.Name == "Приседание");
+        var set = Assert.Single(squatRow.Sets);
+        Assert.Equal("40", set.WeightPlaceholder);
+        Assert.Equal("10", set.RepetitionPlaceholder);
+    }
+
+    /// <summary>Негодное значение источника из файла сводится к умолчанию: окно не падает, подтягивание как «такой же план».</summary>
+    [Fact]
+    public async Task ИсточникПодтягивания_НегодноеЗначение_КакТакойжеПлан()
+    {
+        using var database = new TemporaryDatabase();
+        var plan = await CreatePlanAsync(database, "Ноги", "Приседание");
+
+        var viewModel = new AddDayViewModel(
+            database.SessionRepository,
+            database.PlanRepository,
+            previousValuesSource: "мусор");
+
+        await viewModel.InitializeCommand.ExecuteAsync(null);
+        await LoadDayAsync(viewModel, new DateOnly(2026, 10, 10));
+
+        viewModel.SelectedPlan = plan;
+
+        await WaitUntilAsync(() => !viewModel.IsLoading);
+
+        // Окно открылось и подтягивание не упало.
+        Assert.NotNull(viewModel.Current);
     }
 }

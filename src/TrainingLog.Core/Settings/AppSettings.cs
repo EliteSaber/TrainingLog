@@ -88,6 +88,19 @@ public sealed class AppSettings
     /// </remarks>
     public string NotesExpansion { get; set; } = DefaultNotesExpansion;
 
+    /// <summary>Откуда брать значения прошлого раза, пока пользователь ничего не выбрал.</summary>
+    public const string DefaultPreviousValuesSource = PreviousValuesSourceRules.Default;
+
+    /// <summary>
+    /// Как подтягивать значения в окне дня: только из последней записи с тем же планом или из
+    /// последнего выполнения каждого упражнения независимо от плана.
+    /// </summary>
+    /// <remarks>
+    /// Строкой, а не перечислением: файл настроек правят руками, и значение должно читаться
+    /// глазами. Канон задаёт <see cref="PreviousValuesSourceRules"/>, пригодность проверяет он же.
+    /// </remarks>
+    public string PreviousValuesSource { get; set; } = DefaultPreviousValuesSource;
+
     /// <summary>Полный адрес файла базы: сохранённые директория и наименование вместе.</summary>
     public string DatabasePath => Path.Combine(DatabaseDirectory, DatabaseName);
 

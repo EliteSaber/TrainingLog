@@ -143,17 +143,31 @@ public sealed partial class AddDayViewModel : ObservableObject
     /// </remarks>
     private readonly string _notesExpansion;
 
+    /// <summary>
+    /// Откуда подтягивать значения прошлого раза. Значение из файла на момент открытия окна.
+    /// </summary>
+    /// <remarks>
+    /// Читается один раз, при создании модели: сохранение параметров при уже открытом окне дня
+    /// подействует при следующем открытии. Канон задаёт <see cref="PreviousValuesSourceRules"/>,
+    /// негодное значение сводится к умолчанию.
+    /// </remarks>
+    private readonly string _previousValuesSource;
+
     /// <param name="sessionRepository">Журнал тренировок.</param>
     /// <param name="planRepository">Планы тренировок: состав дня берётся из плана.</param>
     /// <param name="day">Дата, на которую открывается окно. <c>null</c> — добавляется сегодня.</param>
     /// <param name="notesExpansion">
     /// Поведение примечания при смене упражнения; негодное значение сводится к умолчанию.
     /// </param>
+    /// <param name="previousValuesSource">
+    /// Откуда подтягивать значения прошлого раза; негодное значение сводится к умолчанию.
+    /// </param>
     public AddDayViewModel(
         ITrainingSessionRepository sessionRepository,
         ITrainingPlanRepository planRepository,
         DateOnly? day = null,
-        string notesExpansion = NotesExpansionRules.Default)
+        string notesExpansion = NotesExpansionRules.Default,
+        string previousValuesSource = PreviousValuesSourceRules.Default)
     {
         ArgumentNullException.ThrowIfNull(sessionRepository);
         ArgumentNullException.ThrowIfNull(planRepository);
@@ -164,6 +178,7 @@ public sealed partial class AddDayViewModel : ObservableObject
         // Нормализация в конструкторе: значение приходит из файла, который правят руками, и
         // негодная опечатка не должна ронять окно.
         _notesExpansion = NotesExpansionRules.Normalize(notesExpansion);
+        _previousValuesSource = PreviousValuesSourceRules.Normalize(previousValuesSource);
 
         // Дата кладётся в поле напрямую, а не через свойство Date: сеттер зовёт LoadDateCommand, а
         // планы в конструкторе ещё не загружены, и собственное значение DatePicker при показе окна
@@ -512,7 +527,7 @@ public sealed partial class AddDayViewModel : ObservableObject
     private TrainingPlan? SelectPlan(TrainingSession? session) =>
         session is null ? null : Plans.SingleOrDefault(plan => plan.Id == session.PlanId);
 
-    /// <summary>Подтягивает прошлый день с тем же планом: значения при добавлении, подсказки при правке.</summary>
+    /// <summary>Подтягивает прошлый день: значения при добавлении, подсказки при правке.</summary>
     /// <remarks>
     /// При добавлении веса становятся значениями, а повторения — подсказками. За день, который
     /// уже записан, показываются подходы самой записи: прошлый день ставится только подсказками
@@ -542,12 +557,30 @@ public sealed partial class AddDayViewModel : ObservableObject
 
         try
         {
-            var previous = await _sessionRepository
-                .GetPreviousByPlanAsync(requestedPlanId, requestedDay)
-                .ConfigureAwait(true);
+            // Единственное ветвление по источнику: дальше подтягивание одинаково, ответ всегда
+            // одна запись. В AnyPlan исходная сессия собирается по последнему выполнению каждого
+            // упражнения независимо от плана; совпадение внутри неё — по идентификатору, как и
+            // в SamePlan.
+            TrainingSession? previous;
+
+            if (_previousValuesSource == PreviousValuesSourceRules.AnyPlan)
+            {
+                previous = await _sessionRepository
+                    .GetPreviousAnyPlanAsync(
+                        plan.Exercises.Select(exercise => exercise.Id).ToArray(),
+                        requestedDay)
+                    .ConfigureAwait(true);
+            }
+            else
+            {
+                previous = await _sessionRepository
+                    .GetPreviousByPlanAsync(requestedPlanId, requestedDay)
+                    .ConfigureAwait(true);
+            }
 
             // Ответ на сменённый план или сменённую дату выбрасывается целиком: подставить веса
-            // чужого плана хуже, чем не подставить ничего.
+            // не того, что сейчас выбрано, хуже, чем не подставить ничего. (Про план-ИСТОЧНИК
+            // значений решает настройка _previousValuesSource; эта проверка — про план окна.)
             if (previous is null || Day != requestedDay || SelectedPlan?.Id != requestedPlanId)
             {
                 return;
@@ -1259,9 +1292,14 @@ public sealed partial class AddDayViewModel : ObservableObject
         // Приватные сеттеры не дают сгенерировать уведомления автоматически, а окно ждёт их. Title —
         // по той же причине: после сохранения без закрытия заголовок меняется на «Правка дня», и в
         // базе это теперь правка.
-        OnPropertyChanged(nameof(Accepted));
+        //
+        // Accepted поднимается ПОСЛЕДНИМ: окно на нём зовёт Close(), а Close() синхронно снимает
+        // подписки на это событие и SavedChanged. Поднятый раньше, Saved окно уже не услышит, и
+        // журнал не перечитается по «Сохранить и закрыть». Saved раньше → SavedChanged → перечитка
+        // стартует до закрытия и не зависит от подписок окна.
         OnPropertyChanged(nameof(Saved));
         OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(Accepted));
 
         Refresh();
     }

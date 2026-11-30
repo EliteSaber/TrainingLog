@@ -50,6 +50,27 @@ public interface ITrainingSessionRepository
         DateOnly before,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Последнее выполнение каждого упражнения из <paramref name="exerciseIds"/> строго раньше
+    /// <paramref name="before"/>, <b>независимо от плана</b> записи: совпадение — по
+    /// идентификатору упражнения, учитываются записи с любым планом и без плана. Записи до
+    /// последнего выполнения упражнения не участвуют. Возвращается <c>null</c>, если ни для одного
+    /// упражнения прошлого выполнения нет.
+    /// </summary>
+    /// <remarks>
+    /// Ответ — <b>собранная заново</b> запись, не то, что лежит в базе: ровно одно упражнение на
+    /// каждое совпадение, скопированные подходы и примечание; план не заполняется. Источник у
+    /// разных упражнений может быть разным днём; <see cref="TrainingSession.Date"/> ответа —
+    /// самая свежая дата среди источников. Внутри одной записи при повторе упражнения берётся
+    /// последнее по <see cref="ExerciseEntry.Order"/>. Упражнения без ссылки в справочник
+    /// (<c>ExerciseId == null</c>) совпадений не дают. Форма ответа повторяет
+    /// <see cref="GetPreviousByPlanAsync"/> ради одного потребителя.
+    /// </remarks>
+    Task<TrainingSession?> GetPreviousAnyPlanAsync(
+        IReadOnlyCollection<int> exerciseIds,
+        DateOnly before,
+        CancellationToken cancellationToken = default);
+
     /// <summary>В переданный объект записывается присвоенный идентификатор.</summary>
     /// <remarks>
     /// Дата уникальна и проверяется базой: предварительная проверка может разойтись с

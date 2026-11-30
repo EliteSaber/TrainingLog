@@ -26,6 +26,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     // Поле под SelectedNotesExpansion: свойство тоже написано вручную, см. комментарий у него.
     private NotesExpansionOption _selectedNotesExpansion;
 
+    // Поле под SelectedPreviousValuesSource: свойство тоже написано вручную, см. комментарий у него.
+    private PreviousValuesSourceOption _selectedPreviousValuesSource;
+
     /// <param name="store">Файл настроек.</param>
     /// <param name="fonts">Каталог шрифтов системы; без него (тесты) в списке только «по цепочке».</param>
     public SettingsViewModel(AppSettingsStore store, FontCatalog? fonts = null)
@@ -78,6 +81,14 @@ public sealed partial class SettingsViewModel : ObservableObject
         NotesExpansionOptions = BuildNotesExpansionOptions();
         _selectedNotesExpansion = NotesExpansionOptions.FirstOrDefault(option => option.Value == notesExpansion)
             ?? NotesExpansionOptions.First(option => option.Value == NotesExpansionRules.Default);
+
+        // Источник подтягивания значений окна дня: из файла, срез не нужен — предпросмотра нет.
+        var previousValuesSource = PreviousValuesSourceRules.Normalize(settings.PreviousValuesSource);
+
+        PreviousValuesSourceOptions = BuildPreviousValuesSourceOptions();
+        _selectedPreviousValuesSource =
+            PreviousValuesSourceOptions.FirstOrDefault(option => option.Value == previousValuesSource)
+            ?? PreviousValuesSourceOptions.First(option => option.Value == PreviousValuesSourceRules.Default);
 
         HotkeyGroups = BuildHotkeyGroups(settings.Hotkeys);
 
@@ -300,6 +311,31 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
     }
 
+    /// <summary>Пункты выбора источника подтягивания значений: значение и подпись.</summary>
+    /// <remarks>
+    /// Строятся один раз в конструкторе: список из двух пунктов не меняется, а пересобирать его
+    /// при каждом показе вкладки незачем.
+    /// </remarks>
+    public IReadOnlyList<PreviousValuesSourceOption> PreviousValuesSourceOptions { get; }
+
+    /// <summary>Откуда окно дня подтягивает значения прошлого раза.</summary>
+    /// <remarks>
+    /// Свойство написано вручную, а не <c>[ObservableProperty]</c>: ComboBox присылает null, когда
+    /// выбранный пункт пропадает из списка, и null в модели означал бы «правила нет». Тот же
+    /// приём, что у темы и поведения примечания.
+    /// </remarks>
+    public PreviousValuesSourceOption SelectedPreviousValuesSource
+    {
+        get => _selectedPreviousValuesSource;
+        set
+        {
+            if (value is not null)
+            {
+                SetProperty(ref _selectedPreviousValuesSource, value);
+            }
+        }
+    }
+
     /// <summary>Подсказка об отказе по вводу.</summary>
     public HintState Hint { get; } = new();
 
@@ -463,6 +499,7 @@ public sealed partial class SettingsViewModel : ObservableObject
                 FontSizePercent = SelectedScale,
                 Theme = SelectedTheme.Value,
                 NotesExpansion = SelectedNotesExpansion.Value,
+                PreviousValuesSource = SelectedPreviousValuesSource.Value,
                 Hotkeys = AssignedHotkeys(),
                 WindowSizes = sizes,
             }))
@@ -753,6 +790,15 @@ public sealed partial class SettingsViewModel : ObservableObject
         new NotesExpansionOption(NotesExpansionRules.Expanded, "Всегда раскрыто"),
     ];
 
+    /// <summary>Пункты выбора источника подтягивания значений: подписи на русском, значения канонические.</summary>
+    private static IReadOnlyList<PreviousValuesSourceOption> BuildPreviousValuesSourceOptions() =>
+    [
+        new PreviousValuesSourceOption(PreviousValuesSourceRules.SamePlan, "Только из такого же плана"),
+        new PreviousValuesSourceOption(
+            PreviousValuesSourceRules.AnyPlan,
+            "Из любого плана для одинаковых упражнений"),
+    ];
+
     /// <summary>Имя из файла: непустое — как есть, пустое — гарнитура по умолчанию.</summary>
     private static string ResolveFontName(string? font) =>
         FontRules.NormalizeName(font) is { Length: > 0 } name
@@ -816,6 +862,12 @@ public sealed record ThemeOption(string Value, string Display);
 /// подпись, а в файл пишется значение, и одно поле не может быть и тем, и другим.
 /// </remarks>
 public sealed record NotesExpansionOption(string Value, string Display);
+
+/// <summary>Пункт выбора источника подтягивания значений: каноническое значение и подпись для окна.</summary>
+/// <remarks>
+/// Отдельный тип по той же причине, что и <see cref="NotesExpansionOption"/>.
+/// </remarks>
+public sealed record PreviousValuesSourceOption(string Value, string Display);
 
 /// <summary>Группа вкладки горячих клавиш: назначения одного окна.</summary>
 public sealed class HotkeyGroupViewModel(

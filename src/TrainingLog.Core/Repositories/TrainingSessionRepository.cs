@@ -94,6 +94,97 @@ public sealed class TrainingSessionRepository(IDbContextFactory<TrainingLogDbCon
             .ConfigureAwait(false);
     }
 
+    public async Task<TrainingSession?> GetPreviousAnyPlanAsync(
+        IReadOnlyCollection<int> exerciseIds,
+        DateOnly before,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(exerciseIds);
+
+        // Упражнения без ссылки в справочник и неположительные идентификаторы совпадений не дают:
+        // сравнивать не с чем, а null в SQL-предикате всегда ложен.
+        var ids = exerciseIds.Where(id => id > 0).Distinct().ToArray();
+
+        if (ids.Length == 0)
+        {
+            return null;
+        }
+
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+
+        // План не фильтруем: упражнение может повторяться в нескольких планах, а запись без плана
+        // (удалённый из справочника) тоже хранит выполненные упражнения. Отбор только по дате и
+        // наличию совпадения; упорядочение по убыванию даты — чтобы обход сверху вниз сразу давал
+        // последнее выполнение. Дата уникальна, поэтому порядок однозначен.
+        var sessions = await Readable(context.TrainingSessions.AsNoTracking())
+            .Where(session => session.Date < before
+                && session.Exercises.Any(entry => entry.ExerciseId != null && ids.Contains(entry.ExerciseId.Value)))
+            .OrderByDescending(session => session.Date)
+            .AsSplitQuery()
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        // Последнее выполнение на каждое упражнение: сессии идут от свежих к старым, поэтому
+        // первое встреченное совпадение побеждает. Внутри сессии при повторе упражнения берётся
+        // последнее по номеру выполнения.
+        var latest = new Dictionary<int, (DateOnly SessionDate, ExerciseEntry Entry)>();
+
+        foreach (var session in sessions)
+        {
+            foreach (var entry in session.Exercises.OrderByDescending(item => item.Order))
+            {
+                if (entry.ExerciseId is not { } id || !ids.Contains(id) || latest.ContainsKey(id))
+                {
+                    continue;
+                }
+
+                latest[id] = (session.Date, entry);
+            }
+        }
+
+        if (latest.Count == 0)
+        {
+            return null;
+        }
+
+        // Ответ собирается заново, а не отдаётся сохранённая запись: одно упражнение на совпадение,
+        // скопированные подходы, план не заполняется. Потребитель сопоставляет по идентификатору.
+        var merged = new TrainingSession
+        {
+            Date = latest.Values.Max(source => source.SessionDate),
+            PlanName = string.Empty,
+        };
+
+        // Порядок — по идентификатору упражнения: детерминированный ответ, а не порядок базы.
+        // Для подстановки неважен, но сравнение ответов в тестах и отладке требует одного вида.
+        foreach (var id in ids.OrderBy(id => id))
+        {
+            if (!latest.TryGetValue(id, out var source))
+            {
+                continue;
+            }
+
+            var copy = new ExerciseEntry
+            {
+                ExerciseId = id,
+                ExerciseName = source.Entry.ExerciseName,
+                Notes = source.Entry.Notes,
+            };
+
+            foreach (var set in source.Entry.Sets.OrderBy(item => item.Order))
+            {
+                copy.AddSet(set.Repetitions, set.Weight);
+            }
+
+            copy.NormalizeOrder();
+            merged.AddExercise(copy);
+        }
+
+        merged.NormalizeOrder();
+
+        return merged;
+    }
+
     public async Task<AddTrainingSessionOutcome> AddAsync(
         TrainingSession session,
         CancellationToken cancellationToken = default)

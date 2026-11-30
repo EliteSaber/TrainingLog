@@ -236,6 +236,99 @@ public sealed class AddDayWindowTests
         });
     }
 
+    /// <summary>
+    /// Регресс: «Сохранить и закрыть» обязано поднять SavedChanged. Окно на Accepted закрывается
+    /// и снимает подписки; если Saved приходит после Close(), SavedChanged теряется, WindowService
+    /// не зовёт DaySaved, и строка главного окна не обновляется. SavedChanged — до Closed.
+    /// </summary>
+    [Fact]
+    public void SaveAndClose_ПоднимаетSavedChangedПередЗакрытием()
+    {
+        StaRunner.Run(() =>
+        {
+            using var database = new TemporaryDatabase();
+            using var settings = new TemporarySettings();
+
+            var squat = new Exercise { Name = "Приседание" };
+            database.Repository.AddAsync(squat).GetAwaiter().GetResult();
+
+            var plan = new TrainingPlan { Name = "Ноги" };
+            plan.AddExercise(squat);
+            database.PlanRepository.AddAsync(plan).GetAwaiter().GetResult();
+
+            var day = new DateOnly(2026, 10, 10);
+            var stored = new TrainingSession { Date = day, PlanId = plan.Id, PlanName = plan.Name };
+            stored.AddExercise(squat).AddSet(8, 60m);
+            database.SessionRepository.AddAsync(stored).GetAwaiter().GetResult();
+
+            // Режим правки: запись за день уже есть.
+            var viewModel = new AddDayViewModel(database.SessionRepository, database.PlanRepository, day);
+            var window = new AddDayWindow(viewModel, new HotkeyService(settings.Store));
+
+            try
+            {
+                window.WindowStartupLocation = WindowStartupLocation.Manual;
+                window.Left = -32000;
+                window.Top = -32000;
+                window.ShowActivated = false;
+
+                var previousContext = SynchronizationContext.Current;
+                SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(window.Dispatcher));
+
+                try
+                {
+                    window.Show();
+                    window.UpdateLayout();
+
+                    var savedChanges = 0;
+                    var closed = false;
+                    var savedBeforeClosed = false;
+
+                    window.SavedChanged += () =>
+                    {
+                        savedChanges++;
+                        savedBeforeClosed = !closed;
+                    };
+                    window.Closed += (_, _) => closed = true;
+
+                    // Ждём загрузки и активности кнопки: прокачка диспетчера, не фиксированная пауза.
+                    var deadline = DateTime.UtcNow.AddSeconds(10);
+
+                    while ((viewModel.Current is null || viewModel.IsLoading || !viewModel.SaveAndCloseCommand.CanExecute(null))
+                        && DateTime.UtcNow < deadline)
+                    {
+                        window.Dispatcher.Invoke(DispatcherPriority.Background, new Action(() => { }));
+                    }
+
+                    var task = viewModel.SaveAndCloseCommand.ExecuteAsync(null);
+                    var saveDeadline = DateTime.UtcNow.AddSeconds(10);
+
+                    while (!task.IsCompleted && DateTime.UtcNow < saveDeadline)
+                    {
+                        window.Dispatcher.Invoke(DispatcherPriority.Background, new Action(() => { }));
+                    }
+
+                    task.GetAwaiter().GetResult();
+
+                    Assert.Equal(1, savedChanges);
+                    Assert.True(savedBeforeClosed, "SavedChanged обязан прийти до Closed");
+                    Assert.True(closed, "окно должно закрыться");
+                }
+                finally
+                {
+                    SynchronizationContext.SetSynchronizationContext(previousContext);
+                }
+            }
+            finally
+            {
+                if (window.IsVisible)
+                {
+                    window.Close();
+                }
+            }
+        });
+    }
+
     private static T? FindVisualChild<T>(DependencyObject root) where T : DependencyObject
     {
         for (var index = 0; index < System.Windows.Media.VisualTreeHelper.GetChildrenCount(root); index++)

@@ -108,6 +108,12 @@ internal sealed class GatedSessionRepository(ITrainingSessionRepository inner) :
         CancellationToken cancellationToken = default) =>
         inner.GetPreviousByPlanAsync(planId, before, cancellationToken);
 
+    public Task<TrainingSession?> GetPreviousAnyPlanAsync(
+        IReadOnlyCollection<int> exerciseIds,
+        DateOnly before,
+        CancellationToken cancellationToken = default) =>
+        inner.GetPreviousAnyPlanAsync(exerciseIds, before, cancellationToken);
+
     public Task<AddTrainingSessionOutcome> AddAsync(
         TrainingSession session,
         CancellationToken cancellationToken = default) =>
