@@ -31,10 +31,15 @@ namespace TrainingLog.Core.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("ParentExerciseId")
+                        .HasColumnType("INTEGER");
+
                     b.HasKey("Id");
 
                     b.HasIndex("NameKey")
                         .IsUnique();
+
+                    b.HasIndex("ParentExerciseId");
 
                     b.ToTable("Exercises", (string)null);
                 });
@@ -102,10 +107,15 @@ namespace TrainingLog.Core.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("ParentPlanId")
+                        .HasColumnType("INTEGER");
+
                     b.HasKey("Id");
 
                     b.HasIndex("NameKey")
                         .IsUnique();
+
+                    b.HasIndex("ParentPlanId");
 
                     b.ToTable("TrainingPlans", (string)null);
                 });
@@ -164,6 +174,16 @@ namespace TrainingLog.Core.Migrations
                     b.ToTable("TrainingSets", (string)null);
                 });
 
+            modelBuilder.Entity("TrainingLog.Core.Models.Exercise", b =>
+                {
+                    b.HasOne("TrainingLog.Core.Models.Exercise", "ParentExercise")
+                        .WithMany()
+                        .HasForeignKey("ParentExerciseId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("ParentExercise");
+                });
+
             modelBuilder.Entity("TrainingLog.Core.Models.ExerciseEntry", b =>
                 {
                     b.HasOne("TrainingLog.Core.Models.Exercise", "Exercise")
@@ -197,6 +217,16 @@ namespace TrainingLog.Core.Migrations
                     b.Navigation("Exercise");
 
                     b.Navigation("Plan");
+                });
+
+            modelBuilder.Entity("TrainingLog.Core.Models.TrainingPlan", b =>
+                {
+                    b.HasOne("TrainingLog.Core.Models.TrainingPlan", "ParentPlan")
+                        .WithMany()
+                        .HasForeignKey("ParentPlanId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("ParentPlan");
                 });
 
             modelBuilder.Entity("TrainingLog.Core.Models.TrainingSession", b =>

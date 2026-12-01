@@ -70,6 +70,16 @@ public sealed class TrainingPlanRepository(IDbContextFactory<TrainingLogDbContex
 
         var exercises = await ResolveExistingAsync(context, plan, cancellationToken).ConfigureAwait(false);
 
+        var parentCheck = await CheckParentAsync(context, plan.Id, plan.ParentPlanId, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (parentCheck != ParentCheck.Ok)
+        {
+            return parentCheck == ParentCheck.ParentNotFound
+                ? AddTrainingPlanOutcome.ParentNotFound
+                : AddTrainingPlanOutcome.InvalidParent;
+        }
+
         plan.Name = name;
         ReplaceExercises(plan, exercises);
         context.TrainingPlans.Add(plan);
@@ -126,7 +136,18 @@ public sealed class TrainingPlanRepository(IDbContextFactory<TrainingLogDbContex
 
         var exercises = await ResolveExistingAsync(context, plan, cancellationToken).ConfigureAwait(false);
 
+        var parentCheck = await CheckParentAsync(context, stored.Id, plan.ParentPlanId, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (parentCheck != ParentCheck.Ok)
+        {
+            return parentCheck == ParentCheck.ParentNotFound
+                ? UpdateTrainingPlanOutcome.ParentNotFound
+                : UpdateTrainingPlanOutcome.InvalidParent;
+        }
+
         stored.Name = name;
+        stored.ParentPlanId = plan.ParentPlanId;
         context.Entry(stored)
             .Property(TrainingLogDbContext.NameKeyPropertyName)
             .CurrentValue = TrainingLogDbContext.NormalizeNameKey(name);
@@ -189,6 +210,53 @@ public sealed class TrainingPlanRepository(IDbContextFactory<TrainingLogDbContex
                      && EF.Property<string>(p, TrainingLogDbContext.NameKeyPropertyName) == key,
                 cancellationToken)
             .ConfigureAwait(false);
+    }
+
+    /// <summary>Исход проверки базового плана.</summary>
+    private enum ParentCheck
+    {
+        Ok,
+        ParentNotFound,
+        InvalidParent,
+    }
+
+    /// <summary>
+    /// Базовый план <c>null</c> — ок; иначе он должен существовать, быть положительным, не
+    /// совпадать с самим планом и не замыкать цикл по цепочке «на основе». Сопоставление при
+    /// этом читает ровно один уровень; проверка лишь держит данные целостными.
+    /// </summary>
+    private static async Task<ParentCheck> CheckParentAsync(
+        TrainingLogDbContext context,
+        int entityId,
+        int? parentId,
+        CancellationToken cancellationToken)
+    {
+        if (parentId is null)
+        {
+            return ParentCheck.Ok;
+        }
+
+        if (parentId is not > 0 || parentId == entityId)
+        {
+            return ParentCheck.InvalidParent;
+        }
+
+        var parents = await context.TrainingPlans
+            .AsNoTracking()
+            .Select(plan => new { plan.Id, plan.ParentPlanId })
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        var byId = parents.ToDictionary(item => item.Id, item => item.ParentPlanId);
+
+        if (!byId.ContainsKey(parentId.Value))
+        {
+            return ParentCheck.ParentNotFound;
+        }
+
+        return InheritanceRules.WouldCreateCycle(entityId, parentId.Value, id => byId.GetValueOrDefault(id))
+            ? ParentCheck.InvalidParent
+            : ParentCheck.Ok;
     }
 
     /// <summary>

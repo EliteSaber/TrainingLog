@@ -168,6 +168,31 @@ public sealed partial class ExercisesViewModel : ObservableObject
     /// <summary>Окно правки закрылось: блокировку удаления снимаем и без записи.</summary>
     private void OnEditClosed() => EditedExercise = null;
 
+    /// <summary>
+    /// Открывает окно добавления нового упражнения‑наследника: родитель — строка, по которой
+    /// нажата кнопка. Имя новое, сохранение запишет упражнение с <c>ParentExerciseId</c>;
+    /// список перечитывается после записи.
+    /// </summary>
+    /// <remarks>
+    /// Обратный вызов — <see cref="LoadAsync"/>, а не <see cref="Reload"/>: новое упражнение
+    /// не лежит в <c>_all</c> (в окно ушёл временный объект, записан в базу другой объект),
+    /// и пересборка видимого списка из <c>_all</c> его не покажет. Нужно перечитать справочник.
+    /// </remarks>
+    [RelayCommand]
+    private void AddInherited(Exercise? parent)
+    {
+        if (parent is null)
+        {
+            return;
+        }
+
+        // Полное перечитывание, а не пересборка видимого из _all: добавленный наследник новый.
+        _windowService.OpenEditExercise(new Exercise { ParentExerciseId = parent.Id }, LoadAsync, OnEditClosed);
+
+        // Как в Edit: источник истины — сервис окон; повторное открытие могло вывести открытое окно.
+        EditedExercise = _windowService.EditedExercise;
+    }
+
     /// <summary>Список перестраивается после правки упражнения.</summary>
     /// <remarks>
     /// Имя упражнения изменилось — и сортировка могла поменяться, поэтому видимый список

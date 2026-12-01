@@ -39,6 +39,16 @@ public sealed class ExerciseRepository(IDbContextFactory<TrainingLogDbContext> c
 
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
 
+        var parentCheck = await CheckParentAsync(context, exercise.Id, exercise.ParentExerciseId, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (parentCheck != ParentCheck.Ok)
+        {
+            return parentCheck == ParentCheck.ParentNotFound
+                ? AddExerciseOutcome.ParentNotFound
+                : AddExerciseOutcome.InvalidParent;
+        }
+
         exercise.Name = name;
         context.Exercises.Add(exercise);
         context.Entry(exercise).Property(TrainingLogDbContext.NameKeyPropertyName).CurrentValue = TrainingLogDbContext.NormalizeNameKey(name);
@@ -89,7 +99,18 @@ public sealed class ExerciseRepository(IDbContextFactory<TrainingLogDbContext> c
             return UpdateExerciseOutcome.NotFound;
         }
 
+        var parentCheck = await CheckParentAsync(context, stored.Id, exercise.ParentExerciseId, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (parentCheck != ParentCheck.Ok)
+        {
+            return parentCheck == ParentCheck.ParentNotFound
+                ? UpdateExerciseOutcome.ParentNotFound
+                : UpdateExerciseOutcome.InvalidParent;
+        }
+
         stored.Name = name;
+        stored.ParentExerciseId = exercise.ParentExerciseId;
         context.Entry(stored).Property(TrainingLogDbContext.NameKeyPropertyName).CurrentValue = TrainingLogDbContext.NormalizeNameKey(name);
 
         try
@@ -106,6 +127,7 @@ public sealed class ExerciseRepository(IDbContextFactory<TrainingLogDbContext> c
         }
 
         exercise.Name = name;
+        exercise.ParentExerciseId = stored.ParentExerciseId;
 
         NotifyChanged();
 
@@ -222,4 +244,51 @@ public sealed class ExerciseRepository(IDbContextFactory<TrainingLogDbContext> c
     }
 
     private void NotifyChanged() => Changed?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>Исход проверки родительского упражнения.</summary>
+    private enum ParentCheck
+    {
+        Ok,
+        ParentNotFound,
+        InvalidParent,
+    }
+
+    /// <summary>
+    /// Родитель <c>null</c> — ок; иначе он должен существовать, быть положительным, не совпадать
+    /// с самим упражнением и не замыкать цикл по цепочке родителей. Сопоставление при этом
+    /// читает ровно один уровень; проверка лишь держит данные целостными.
+    /// </summary>
+    private static async Task<ParentCheck> CheckParentAsync(
+        TrainingLogDbContext context,
+        int entityId,
+        int? parentId,
+        CancellationToken cancellationToken)
+    {
+        if (parentId is null)
+        {
+            return ParentCheck.Ok;
+        }
+
+        if (parentId is not > 0 || parentId == entityId)
+        {
+            return ParentCheck.InvalidParent;
+        }
+
+        var parents = await context.Exercises
+            .AsNoTracking()
+            .Select(exercise => new { exercise.Id, exercise.ParentExerciseId })
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        var byId = parents.ToDictionary(item => item.Id, item => item.ParentExerciseId);
+
+        if (!byId.ContainsKey(parentId.Value))
+        {
+            return ParentCheck.ParentNotFound;
+        }
+
+        return InheritanceRules.WouldCreateCycle(entityId, parentId.Value, id => byId.GetValueOrDefault(id))
+            ? ParentCheck.InvalidParent
+            : ParentCheck.Ok;
+    }
 }

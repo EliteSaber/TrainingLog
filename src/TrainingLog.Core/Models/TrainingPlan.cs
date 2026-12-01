@@ -18,6 +18,32 @@ public sealed class TrainingPlan : INotifyPropertyChanged
     /// <summary>Идентификатор. <c>0</c> — запись ещё не сохранена.</summary>
     public int Id { get; set; }
 
+    private int? _parentPlanId;
+
+    /// <summary>
+    /// Базовый план прямого наследования («На основе»): <c>null</c> — план ни от кого не
+    /// создан. Для подтягивания значений в окне дня план‑наследник и базовый план считаются
+    /// одним планом в обе стороны, ровно один уровень, без транзитивности. Удаление базового
+    /// плана обнуляет ссылку, план‑наследник не удаляется.
+    /// </summary>
+    public int? ParentPlanId
+    {
+        get => _parentPlanId;
+        set
+        {
+            if (_parentPlanId == value)
+            {
+                return;
+            }
+
+            _parentPlanId = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ParentPlanId)));
+        }
+    }
+
+    /// <summary>Навигация к базовому плану для EF; сопоставление идёт по <see cref="ParentPlanId"/>.</summary>
+    public TrainingPlan? ParentPlan { get; set; }
+
     private string _name = string.Empty;
 
     public string Name

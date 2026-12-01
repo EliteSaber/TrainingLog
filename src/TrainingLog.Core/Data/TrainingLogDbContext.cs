@@ -46,6 +46,14 @@ public sealed class TrainingLogDbContext(DbContextOptions<TrainingLogDbContext> 
             entity.Property(e => e.Name).IsRequired();
             entity.Property<string>(NameKeyPropertyName).IsRequired();
             entity.HasIndex(NameKeyPropertyName).IsUnique();
+
+            // Прямое наследование: один родитель, у родителя — сколько угодно наследников.
+            // Удаление родителя снимает ссылку, не трогая наследника; самоссылка/циклы не даются
+            // репозиторием, база их не запрещает.
+            entity.HasOne(e => e.ParentExercise)
+                .WithMany()
+                .HasForeignKey(e => e.ParentExerciseId)
+                .OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<TrainingPlan>(entity =>
@@ -56,6 +64,13 @@ public sealed class TrainingLogDbContext(DbContextOptions<TrainingLogDbContext> 
             entity.Property(p => p.Name).IsRequired();
             entity.Property<string>(NameKeyPropertyName).IsRequired();
             entity.HasIndex(NameKeyPropertyName).IsUnique();
+
+            // Прямое наследование плана («На основе»): один базовый план; удаление базового
+            // обнуляет ссылку, план‑наследник и его состав не трогаются.
+            entity.HasOne(p => p.ParentPlan)
+                .WithMany()
+                .HasForeignKey(p => p.ParentPlanId)
+                .OnDelete(DeleteBehavior.SetNull);
 
             entity.HasMany(p => p.PlanExercises)
                 .WithOne(link => link.Plan)

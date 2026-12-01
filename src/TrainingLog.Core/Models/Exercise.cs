@@ -19,6 +19,33 @@ public sealed class Exercise : INotifyPropertyChanged
     /// <summary>Идентификатор. <c>0</c> — запись ещё не сохранена.</summary>
     public int Id { get; set; }
 
+    private int? _parentExerciseId;
+
+    /// <summary>
+    /// Родительское упражнение прямого наследования: <c>null</c> — упражнение ни от кого не
+    /// унаследовано. Для подтягивания значений в окне дня упражнение‑наследник сопоставляется
+    /// с записями родителя (и родитель — с записями наследника), ровно один уровень, без
+    /// транзитивности — см. <see cref="ExerciseMatching"/>. Ссылка на удалённое родительское
+    /// упражнение обнуляется, само упражнение не удаляется.
+    /// </summary>
+    public int? ParentExerciseId
+    {
+        get => _parentExerciseId;
+        set
+        {
+            if (_parentExerciseId == value)
+            {
+                return;
+            }
+
+            _parentExerciseId = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ParentExerciseId)));
+        }
+    }
+
+    /// <summary>Навигация к родителю для EF; сопоставление идёт по <see cref="ParentExerciseId"/>.</summary>
+    public Exercise? ParentExercise { get; set; }
+
     private string _name = string.Empty;
 
     public string Name

@@ -13,5 +13,11 @@ public enum UpdateTrainingPlanOutcome
     DuplicateName,
 
     /// <summary>Плана с таким идентификатором нет.</summary>
-    NotFound
+    NotFound,
+
+    /// <summary>Базового плана с указанным идентификатором нет.</summary>
+    ParentNotFound,
+
+    /// <summary>Базовый план негоден: самоссылка, неположительный идентификатор или цикл наследования.</summary>
+    InvalidParent
 }

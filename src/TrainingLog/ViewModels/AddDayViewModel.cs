@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using TrainingLog.Core;
 using TrainingLog.Core.Models;
 using TrainingLog.Core.Repositories;
 using TrainingLog.Core.Settings;
@@ -619,8 +620,9 @@ public sealed partial class AddDayViewModel : ObservableObject
     ///
     /// Наполнение идёт под <c>_isApplyingSets</c>: иначе надпись «Не сохранено» мигала бы на
     /// каждом подходе. Дата источника ставится после наполнения, чтобы уведомление ушло с готовым
-    /// значением. Сопоставление упражнений — по идентификатору, как и в
-    /// <see cref="ApplyExistingSets"/>: упражнение могли переименовать.
+    /// значением. Сопоставление упражнений — <see cref="ExerciseMatching"/> (по идентификатору,
+    /// не по названию — упражнение могли переименовать; плюс прямое наследование), как и в
+    /// <see cref="ApplyExistingSets"/>.
     /// </remarks>
     private void ApplyPreviousSets(TrainingSession previous)
     {
@@ -630,7 +632,7 @@ public sealed partial class AddDayViewModel : ObservableObject
         {
             foreach (var row in Exercises)
             {
-                var entry = previous.Exercises.SingleOrDefault(item => item.ExerciseId == row.Exercise.Id);
+                var entry = ExerciseMatching.FindMatching(row.Exercise, previous.Exercises);
 
                 row.Sets.Clear();
 
@@ -686,7 +688,7 @@ public sealed partial class AddDayViewModel : ObservableObject
         {
             foreach (var row in Exercises)
             {
-                var entry = previous.Exercises.SingleOrDefault(item => item.ExerciseId == row.Exercise.Id);
+                var entry = ExerciseMatching.FindMatching(row.Exercise, previous.Exercises);
 
                 if (entry is null)
                 {
@@ -767,7 +769,7 @@ public sealed partial class AddDayViewModel : ObservableObject
 
         foreach (var row in Exercises)
         {
-            var entry = stored?.Exercises.SingleOrDefault(item => item.ExerciseId == row.Exercise.Id);
+            var entry = stored is null ? null : ExerciseMatching.FindMatching(row.Exercise, stored.Exercises);
 
             row.Sets.Clear();
 

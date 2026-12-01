@@ -21,12 +21,19 @@ public sealed partial class EditPlanViewModel : ObservableObject
     private readonly IExerciseRepository _exerciseRepository;
 
     /// <summary>
-    /// Остальные планы: нужны для проверки дубликата без обращения к базе на каждое нажатие клавиши
-    /// и как список выбора «На основе». Второй коллекции нет: состав источника нужен только
-    /// проверке имени, а выбор и проверка по одному и тому же набору планов иначе разошлись бы
-    /// при первом же различии правил.
+    /// Остальные планы: нужны для проверки дубликата без обращения к базе на каждое нажатие
+    /// клавиши. Все, кроме редактируемого.
     /// </summary>
     private readonly ObservableCollection<TrainingPlan> _otherPlans = [];
+
+    /// <summary>Планы для выбора «На основе»: все, кроме редактируемого и создающих цикл.</summary>
+    private readonly ObservableCollection<TrainingPlan> _basePlans = [];
+
+    /// <summary>Родитель плана по идентификатору: для отсева циклов в «На основе».</summary>
+    private readonly Dictionary<int, int?> _parentPlanById = [];
+
+    /// <summary>Исходный базовый план: изменение только его тоже требует «Принять».</summary>
+    private int? _initialParentPlanId;
 
     /// <summary>
     /// Нужны не только при инициализации: выбор «На основе» приходит позже и тоже идёт по
@@ -98,15 +105,12 @@ public sealed partial class EditPlanViewModel : ObservableObject
     private bool? _isAllChecked;
 
     /// <summary>
-    /// План, чей состав берётся в этот. Ссылка живёт только в окне: при сохранении в базу она не
-    /// пишется, и новый план дальше независим от источника.
+    /// Базовый план «На основе». Состав копируется в редактируемый (см. <see cref="ApplyComposition"/>),
+    /// а связь сохраняется в базу как <see cref="TrainingPlan.ParentPlanId"/> при записи: план‑
+    /// наследник и базовый план считаются одним планом для подтягивания значений в окне дня,
+    /// ровно один уровень, без транзитивности. <c>null</c> — связи нет. Ручные правки состава
+    /// сохранённой связью не отменяются.
     /// </summary>
-    /// <remarks>
-    /// Наследование разовое, а не постоянная связь: у плана нет составных частей, которые нужно
-    /// было бы пересобирать при каждой правке источника, а ручные отметки, перестановка и
-    /// «Выбрать все» с постоянной связью разошлись бы — что показывать, когда в базовом плане
-    /// упражнение добавили, а в производном его сняли руками, по одному составу не ответить.
-    /// </remarks>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ResetBaseCommand))]
     private TrainingPlan? _basePlan;
@@ -114,8 +118,8 @@ public sealed partial class EditPlanViewModel : ObservableObject
     /// <summary>Все упражнения справочника с отметками вхождения в план.</summary>
     public ObservableCollection<PlanExerciseSelection> AllExercises => _allExercises;
 
-    /// <summary>Планы, из которых берётся состав: все, кроме редактируемого.</summary>
-    public ObservableCollection<TrainingPlan> BasePlans => _otherPlans;
+    /// <summary>Планы, из которых берётся состав: все, кроме редактируемого и создающих цикл.</summary>
+    public ObservableCollection<TrainingPlan> BasePlans => _basePlans;
 
     /// <summary>Упражнения плана в порядке выполнения, с номерами.</summary>
     public ObservableCollection<PlanExerciseSelection> SelectedExercises => _selectedExercises;
@@ -189,7 +193,22 @@ public sealed partial class EditPlanViewModel : ObservableObject
     }
 
     /// <summary>Смена источника состава идёт через <see cref="ApplyComposition"/>.</summary>
-    partial void OnBasePlanChanged(TrainingPlan? value) => ApplyComposition(value);
+    /// <remarks>
+    /// Молчаливое восстановление сохранённой связи на инициализации (<see cref="_restoringBase"/>)
+    /// не перекопирует состав: он уже выставлен из самого плана.
+    /// </remarks>
+    partial void OnBasePlanChanged(TrainingPlan? value)
+    {
+        if (_restoringBase)
+        {
+            return;
+        }
+
+        ApplyComposition(value);
+    }
+
+    /// <summary>Подавляет <see cref="ApplyComposition"/> при молчаливом восстановлении <see cref="BasePlan"/>.</summary>
+    private bool _restoringBase;
 
     partial void OnIsAllCheckedChanged(bool? value)
     {
@@ -230,7 +249,10 @@ public sealed partial class EditPlanViewModel : ObservableObject
     /// </remarks>
     private bool CanAccept() =>
         NameRules.IsValid(Name, _otherPlans.Select(plan => plan.Name))
-        && (_isNew || IsNameChanged() || IsCompositionChanged());
+        && (_isNew || IsNameChanged() || IsCompositionChanged() || IsParentChanged());
+
+    /// <summary>Изменился ли только базовый план (состав и наименование могли остаться прежними).</summary>
+    private bool IsParentChanged() => BasePlan?.Id != _initialParentPlanId;
 
     /// <summary>Изменилось ли наименование. Сравнение по регистру, как и в правиле.</summary>
     private bool IsNameChanged() =>
@@ -269,14 +291,27 @@ public sealed partial class EditPlanViewModel : ObservableObject
 
         // Порядок выбора алфавитный — как в списке планов и в справочнике упражнений: список
         // выбирают глазами, и порядок из базы на это не рассчитан. На проверку дубля порядок не
-        // влияет, а коллекция одна на оба назначения.
+        // влияет. «На основе» — отдельная коллекция: из неё ещё исключаются создающие цикл.
         _otherPlans.Clear();
+        _basePlans.Clear();
+        _parentPlanById.Clear();
+
+        foreach (var plan in plans)
+        {
+            _parentPlanById[plan.Id] = plan.ParentPlanId;
+        }
 
         foreach (var plan in plans
                      .Where(plan => plan.Id != _plan.Id)
                      .OrderBy(plan => plan.Name, StringComparer.Ordinal))
         {
             _otherPlans.Add(plan);
+
+            // Создающий цикл кандидат не предлагается: репозиторий откажет, и выбор был бы ловушкой.
+            if (!InheritanceRules.WouldCreateCycle(_plan.Id, plan.Id, id => _parentPlanById.GetValueOrDefault(id)))
+            {
+                _basePlans.Add(plan);
+            }
         }
 
         var exercises = await _exerciseRepository.GetAllAsync().ConfigureAwait(true);
@@ -317,8 +352,25 @@ public sealed partial class EditPlanViewModel : ObservableObject
         // списка идентификаторов для сборки не нужно.
         ApplyComposition(_plan);
 
+        // Базовый план восстанавливается молча: постановка BasePlan сама по себе звала бы
+        // ApplyComposition и перекопировала бы состав поверх правки. Состав уже выставлен выше.
+        _initialParentPlanId = _plan.ParentPlanId;
+        _restoringBase = true;
+
+        try
+        {
+            BasePlan = _basePlans.FirstOrDefault(plan => plan.Id == _plan.ParentPlanId);
+        }
+        finally
+        {
+            _restoringBase = false;
+        }
+
+        OnPropertyChanged(nameof(BasePlans));
+
         // Инициализация — не правка: сравнение с исходным составом делает сам ApplyComposition.
         AcceptCommand.NotifyCanExecuteChanged();
+        ResetBaseCommand.NotifyCanExecuteChanged();
     }
 
     /// <summary>
@@ -435,7 +487,7 @@ public sealed partial class EditPlanViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanAccept))]
     private async Task AcceptAsync()
     {
-        var candidate = new TrainingPlan { Id = _plan.Id, Name = Name };
+        var candidate = new TrainingPlan { Id = _plan.Id, Name = Name, ParentPlanId = BasePlan?.Id };
 
         foreach (var row in _selectedExercises)
         {

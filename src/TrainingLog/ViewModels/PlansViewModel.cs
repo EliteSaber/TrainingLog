@@ -101,11 +101,12 @@ public sealed partial class PlansViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Переносит наименование и состав из перечитанного плана в тот, что уже показан.
+    /// Переносит наименование, базовый план и состав из перечитанного плана в тот, что уже показан.
     /// </summary>
     private static void CopyInto(TrainingPlan target, TrainingPlan source)
     {
         target.Name = source.Name;
+        target.ParentPlanId = source.ParentPlanId;
 
         // Порядок берётся из вычисляемого списка: он уже отсортирован по номеру,
         // а AddExercise перенумерует строки связи с единицы и без пропусков.

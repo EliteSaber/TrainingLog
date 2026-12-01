@@ -40,6 +40,8 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <!-- Полоса заголовка: отрицательные отступы снимают отступ корневой сетки — полоса от краёв окна. -->
@@ -69,7 +71,19 @@
                  VerticalScrollBarVisibility="Auto"
                  Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
 
-        <StackPanel Grid.Row="3"
+        <!-- Родитель прямого наследования: первый пункт «нет»; варианты без себя и без создающих цикл. -->
+        <TextBlock Grid.Row="3"
+                   Margin="0,12,0,0"
+                   Background="Transparent"
+                   Text="Родитель" />
+
+        <ComboBox Grid.Row="4"
+                  Margin="0,8,0,0"
+                  DisplayMemberPath="Name"
+                  ItemsSource="{Binding ParentOptions}"
+                  SelectedItem="{Binding SelectedParent, Mode=TwoWay}" />
+
+        <StackPanel Grid.Row="5"
                     Margin="0,16,0,0"
                     HorizontalAlignment="Right"
                     Orientation="Horizontal">
@@ -78,7 +92,7 @@
                     AutomationProperties.Name="Принять"
                     helpers:BusyButton.IsBusy="{Binding AcceptCommand.IsRunning}"
                     helpers:Hotkey.Id="EditExercise.Accept"
-                    Content="Принять"
+                    Content="{Binding AcceptText}"
                     IsDefault="True" />
 
             <Button Margin="4,0,0,0"
@@ -89,7 +103,7 @@
         </StackPanel>
 
         <!-- Рамка окна: элемент-обводка поверх содержимого, до самых краёв окна (как на главном). -->
-        <Border Grid.RowSpan="4"
+        <Border Grid.RowSpan="6"
                 Margin="-16,-16,-16,-16"
                 IsHitTestVisible="False"
                 Style="{StaticResource WindowFrame}" />

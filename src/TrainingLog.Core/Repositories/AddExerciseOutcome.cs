@@ -10,5 +10,11 @@ public enum AddExerciseOutcome
     NameIsEmpty,
 
     /// <summary>Сравнение с уже существующими регистронезависимое.</summary>
-    DuplicateName
+    DuplicateName,
+
+    /// <summary>Родительского упражнения с указанным идентификатором в справочнике нет.</summary>
+    ParentNotFound,
+
+    /// <summary>Родитель негоден: самоссылка, неположительный идентификатор или цикл наследования.</summary>
+    InvalidParent
 }

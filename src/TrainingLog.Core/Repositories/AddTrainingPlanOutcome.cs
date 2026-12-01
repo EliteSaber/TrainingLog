@@ -10,5 +10,11 @@ public enum AddTrainingPlanOutcome
     NameIsEmpty,
 
     /// <summary>Сравнение с уже существующими регистронезависимое.</summary>
-    DuplicateName
+    DuplicateName,
+
+    /// <summary>Базового плана с указанным идентификатором нет.</summary>
+    ParentNotFound,
+
+    /// <summary>Базовый план негоден: самоссылка, неположительный идентификатор или цикл наследования.</summary>
+    InvalidParent
 }

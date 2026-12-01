@@ -13,5 +13,11 @@ public enum UpdateExerciseOutcome
     DuplicateName,
 
     /// <summary>Упражнения с таким идентификатором в справочнике нет.</summary>
-    NotFound
+    NotFound,
+
+    /// <summary>Родительского упражнения с указанным идентификатором в справочнике нет.</summary>
+    ParentNotFound,
+
+    /// <summary>Родитель негоден: самоссылка, неположительный идентификатор или цикл наследования.</summary>
+    InvalidParent
 }

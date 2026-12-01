@@ -85,10 +85,23 @@ public sealed class TrainingSessionRepository(IDbContextFactory<TrainingLogDbCon
 
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
 
+        // Плановое совпадение прямое и симметричное, один уровень, без транзитивности:
+        // запись плана‑наследника и запись базового плана считаются одним планом. «Базовый»
+        // план читается из TrainingPlans; запись без плана совпадений не даёт.
+        var parentPlanId = await context.TrainingPlans
+            .AsNoTracking()
+            .Where(plan => plan.Id == planId)
+            .Select(plan => plan.ParentPlanId)
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+
         // Запись на дату уникальна, поэтому ближайшая прошедшая находится ровно одна, и взять
-        // её — дело FirstOrDefault после сортировки по убыванию.
+        // её — дело FirstOrDefault после сортировки по убыванию по объединённому множеству.
         return await Readable(context.TrainingSessions.AsNoTracking())
-            .Where(session => session.PlanId == planId && session.Date < before)
+            .Where(session => session.Date < before
+                && (session.PlanId == planId
+                    || (parentPlanId.HasValue && session.PlanId == parentPlanId.Value)
+                    || (session.Plan != null && session.Plan.ParentPlanId == planId)))
             .OrderByDescending(session => session.Date)
             .FirstOrDefaultAsync(cancellationToken)
             .ConfigureAwait(false);
@@ -112,33 +125,57 @@ public sealed class TrainingSessionRepository(IDbContextFactory<TrainingLogDbCon
 
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
 
+        // Текущие упражнения читаются ради прямого наследования: совпадение записанного
+        // упражнения с текущим — точное, с наследником записанного или с родителем текущего
+        // (один уровень, без транзитивности; см. ExerciseMatching). Упражнение, которого нет
+        // в справочнике, оставляет точное совпадение по переданному идентификатору.
+        var found = await context.Exercises
+            .AsNoTracking()
+            .Where(exercise => ids.Contains(exercise.Id))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        var byId = found.ToDictionary(exercise => exercise.Id);
+        var currents = ids
+            .Select(id => byId.GetValueOrDefault(id) ?? new Exercise { Id = id })
+            .ToList();
+
         // План не фильтруем: упражнение может повторяться в нескольких планах, а запись без плана
-        // (удалённый из справочника) тоже хранит выполненные упражнения. Отбор только по дате и
-        // наличию совпадения; упорядочение по убыванию даты — чтобы обход сверху вниз сразу давал
-        // последнее выполнение. Дата уникальна, поэтому порядок однозначен.
+        // (удалённый из справочника) тоже хранит выполненные упражнения. Отбор по дате;
+        // совпадение проверяется в памяти — родственное не сводится к простому ids.Contains.
+        // Упорядочение по убыванию даты — чтобы обход сверху вниз сразу давал последнее
+        // выполнение; дата уникальна, поэтому порядок однозначен.
         var sessions = await Readable(context.TrainingSessions.AsNoTracking())
-            .Where(session => session.Date < before
-                && session.Exercises.Any(entry => entry.ExerciseId != null && ids.Contains(entry.ExerciseId.Value)))
+            .Where(session => session.Date < before)
             .OrderByDescending(session => session.Date)
             .AsSplitQuery()
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        // Последнее выполнение на каждое упражнение: сессии идут от свежих к старым, поэтому
-        // первое встреченное совпадение побеждает. Внутри сессии при повторе упражнения берётся
-        // последнее по номеру выполнения.
+        // Последнее выполнение на каждое текущее упражнение среди всего совпавшего (точное и
+        // родственное): сессии идут от свежих к старым, первое совпадение побеждает. Внутри
+        // сессии точное совпадение имеет приоритет над родственным, затем последнее по номеру
+        // выполнения.
         var latest = new Dictionary<int, (DateOnly SessionDate, ExerciseEntry Entry)>();
 
         foreach (var session in sessions)
         {
-            foreach (var entry in session.Exercises.OrderByDescending(item => item.Order))
+            var ordered = session.Exercises.OrderByDescending(item => item.Order).ToList();
+
+            foreach (var current in currents)
             {
-                if (entry.ExerciseId is not { } id || !ids.Contains(id) || latest.ContainsKey(id))
+                if (latest.ContainsKey(current.Id))
                 {
                     continue;
                 }
 
-                latest[id] = (session.Date, entry);
+                var match = ordered.FirstOrDefault(entry => entry.ExerciseId == current.Id)
+                    ?? ordered.FirstOrDefault(entry => ExerciseMatching.Matches(current, entry));
+
+                if (match is not null)
+                {
+                    latest[current.Id] = (session.Date, match);
+                }
             }
         }
 
@@ -148,27 +185,27 @@ public sealed class TrainingSessionRepository(IDbContextFactory<TrainingLogDbCon
         }
 
         // Ответ собирается заново, а не отдаётся сохранённая запись: одно упражнение на совпадение,
-        // скопированные подходы, план не заполняется. Потребитель сопоставляет по идентификатору.
+        // скопированные подходы, план не заполняется. Совпадение — по текущему идентификатору.
         var merged = new TrainingSession
         {
             Date = latest.Values.Max(source => source.SessionDate),
             PlanName = string.Empty,
         };
 
-        // Порядок — по идентификатору упражнения: детерминированный ответ, а не порядок базы.
-        // Для подстановки неважен, но сравнение ответов в тестах и отладке требует одного вида.
-        foreach (var id in ids.OrderBy(id => id))
+        // Порядок — по идентификатору текущего упражнения: детерминированный ответ, не порядок базы.
+        foreach (var current in currents.OrderBy(exercise => exercise.Id))
         {
-            if (!latest.TryGetValue(id, out var source))
+            if (!latest.TryGetValue(current.Id, out var source))
             {
                 continue;
             }
 
             var copy = new ExerciseEntry
             {
-                ExerciseId = id,
+                ExerciseId = current.Id,
                 ExerciseName = source.Entry.ExerciseName,
                 Notes = source.Entry.Notes,
+                Exercise = source.Entry.Exercise,
             };
 
             foreach (var set in source.Entry.Sets.OrderBy(item => item.Order))
@@ -333,7 +370,10 @@ public sealed class TrainingSessionRepository(IDbContextFactory<TrainingLogDbCon
     private static IQueryable<TrainingSession> Readable(IQueryable<TrainingSession> query) =>
         query
             .Include(session => session.Exercises.OrderBy(entry => entry.Order))
-                .ThenInclude(entry => entry.Sets.OrderBy(set => set.Order));
+                .ThenInclude(entry => entry.Sets.OrderBy(set => set.Order))
+            .Include(session => session.Exercises)
+                .ThenInclude(entry => entry.Exercise)
+            .Include(session => session.Plan);
 
     private static async Task<bool> ExistsByDateAsync(
         TrainingLogDbContext context,

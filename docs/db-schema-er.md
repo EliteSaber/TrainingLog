@@ -10,12 +10,14 @@ erDiagram
         INTEGER Id PK
         TEXT Name
         TEXT NameKey UK
+        INTEGER ParentExerciseId FK "nullable, SET NULL"
     }
 
     TrainingPlans {
         INTEGER Id PK
         TEXT Name
         TEXT NameKey UK
+        INTEGER ParentPlanId FK "nullable, SET NULL"
     }
 
     PlanExercises {
@@ -55,6 +57,8 @@ erDiagram
     TrainingSessions ||--|{ ExerciseEntries : "упражнения дня, CASCADE"
     Exercises ||--o{ ExerciseEntries : "ссылка, SET NULL"
     ExerciseEntries ||--|{ TrainingSets : "подходы, CASCADE"
+    Exercises |o--o{ Exercises : "наследование, SET NULL"
+    TrainingPlans |o--o{ TrainingPlans : "на основе, SET NULL"
 ```
 
 Обозначения: `PK` — первичный ключ, `FK` — внешний ключ, `UK` — уникальный индекс.
