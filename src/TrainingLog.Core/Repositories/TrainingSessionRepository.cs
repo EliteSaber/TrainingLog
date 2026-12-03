@@ -206,6 +206,8 @@ public sealed class TrainingSessionRepository(IDbContextFactory<TrainingLogDbCon
                 ExerciseName = source.Entry.ExerciseName,
                 Notes = source.Entry.Notes,
                 Exercise = source.Entry.Exercise,
+                // Пер-упражненческий источник: своя дата у каждого, а не самая свежая в merged.Date.
+                SourceDate = source.SessionDate,
             };
 
             foreach (var set in source.Entry.Sets.OrderBy(item => item.Order))

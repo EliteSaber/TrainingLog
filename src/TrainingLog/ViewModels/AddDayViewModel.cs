@@ -79,10 +79,16 @@ public sealed partial class AddDayViewModel : LocalizedViewModel
     private int _loadingCount;
 
     /// <summary>
-    /// Дата записи, из которой подтянуты значения. Обнуляется при каждой перестройке окна, а
-    /// ставится после наполнения: пока форма пересобирается, дата источника неверна в любом случае.
+    /// Единственный общий источник подтянутых значений, если у всех подтянутых упражнений одна и
+    /// та же дата; <c>null</c>, если источников нет или они с разных дней. Обнуляется при каждой
+    /// перестройке окна и пересчитывается по строкам: пока форма пересобирается, дата неверна в
+    /// любом случае. Одна оконная «на основе…» не может честно назвать дату при разных источниках —
+    /// тогда показывается дата у каждого упражнения (<see cref="PlanExerciseViewModel.PulledFromDate"/>).
     /// </summary>
     private DateOnly? _pulledFromDate;
+
+    /// <summary>Есть ли хотя бы одно подтянутое упражнение (источник даты). Пересчитывается в <see cref="UpdateSaveState"/>.</summary>
+    private bool _hasPulledSource;
 
     /// <summary>
     /// Пригодность дня к сохранению, посчитанная последним <see cref="Refresh"/>.
@@ -302,6 +308,11 @@ public sealed partial class AddDayViewModel : LocalizedViewModel
     /// дата со днём недели стоит сама по себе, а здесь внутри уже есть скобки «на основе».
     /// Рядом с надписью «Не сохранено» строка отвечает на вопрос, откуда взялись значения, —
     /// иначе подставленные веса выглядели бы как введённые вручную.
+    ///
+    /// Одна оконная дата показывается, только если у всех подтянутых упражнений она одна
+    /// (<see cref="_pulledFromDate"/>); при разных источниках строка пуста, а дата показывается у
+    /// каждого упражнения (<see cref="PlanExerciseViewModel.PulledFromDateText"/>). Источник берётся
+    /// по фактически подтянутым значениям, а не самая свежая дата среди источников записи.
     /// </remarks>
     public string PulledFromDateText =>
         _pulledFromDate is { } date
@@ -333,7 +344,7 @@ public sealed partial class AddDayViewModel : LocalizedViewModel
     /// источника отвечает на вопрос, откуда взялись подставленные веса. Без подтягивания
     /// показывать нечего: даты источника нет.
     /// </remarks>
-    public bool HasPulledFromHint => _pulledFromDate is not null && (_hasUnsavedChanges || _hasZeroValues);
+    public bool HasPulledFromHint => _hasPulledSource && (_hasUnsavedChanges || _hasZeroValues);
 
     /// <summary>Есть ли надпись у кнопки «Сохранить»: «Не сохранено» или дата источника.</summary>
     public bool HasUnsavedHint => HasUnsavedChanges || HasPulledFromHint;
@@ -351,12 +362,18 @@ public sealed partial class AddDayViewModel : LocalizedViewModel
     {
         get
         {
+            // Оконная дата источника есть, только если у всех подтянутых одна дата; при разных
+            // источниках показывается дата у каждого упражнения, а подпись не раздувается пустым.
+            var source = PulledFromDateText;
+
             if (!HasUnsavedChanges)
             {
-                return HasPulledFromHint ? PulledFromDateText : string.Empty;
+                return HasPulledFromHint ? source : string.Empty;
             }
 
-            return HasPulledFromHint ? Loc.T("Day.UnsavedWithSource", PulledFromDateText) : Loc.T("Day.Unsaved");
+            return HasPulledFromHint && source.Length > 0
+                ? Loc.T("Day.UnsavedWithSource", source)
+                : Loc.T("Day.Unsaved");
         }
     }
 
@@ -643,6 +660,11 @@ public sealed partial class AddDayViewModel : LocalizedViewModel
                 row.NoteText = string.Empty;
                 row.NotePlaceholder = entry?.Notes ?? string.Empty;
 
+                // Дата источника — своя у каждого упражнения: в «из любого плана» оно приходит из
+                // своего последнего выполнения. SourceDate заполняет собранный ответ; иначе — дата
+                // записи-источника. Не подтянутое упражнение источника не имеет.
+                row.PulledFromDate = entry is null ? null : entry.SourceDate ?? previous.Date;
+
                 if (entry is not null)
                 {
                     foreach (var set in entry.Sets)
@@ -662,7 +684,6 @@ public sealed partial class AddDayViewModel : LocalizedViewModel
         finally
         {
             _isApplyingSets = false;
-            _pulledFromDate = previous.Date;
         }
     }
 
@@ -683,12 +704,15 @@ public sealed partial class AddDayViewModel : LocalizedViewModel
     private void ApplyPreviousHints(TrainingSession previous)
     {
         _isApplyingSets = true;
-        var anyHint = false;
 
         try
         {
             foreach (var row in Exercises)
             {
+                // Сброс перед применением: повторный вызов без перестройки не должен оставлять
+                // прежнюю дату источника у строки, у которой в этот раз подсказки не появилось.
+                row.PulledFromDate = null;
+
                 var entry = ExerciseMatching.FindMatching(row.Exercise, previous.Exercises);
 
                 if (entry is null)
@@ -696,12 +720,14 @@ public sealed partial class AddDayViewModel : LocalizedViewModel
                     continue;
                 }
 
+                var rowHint = false;
+
                 // Примечание записи пусто — прошлое показывается подсказкой; заполненное
                 // примечание правится как значение, и подсказка под ним не нужна.
                 if (row.NoteText.Length == 0 && !string.IsNullOrEmpty(entry.Notes))
                 {
                     row.NotePlaceholder = entry.Notes;
-                    anyHint = true;
+                    rowHint = true;
                 }
 
                 // Список, а не ICollection: сопоставление идёт по порядку, а индекса у
@@ -717,39 +743,39 @@ public sealed partial class AddDayViewModel : LocalizedViewModel
                     {
                         set.WeightPlaceholder = previousSet.Weight.ToString("0.##", CultureInfo.CurrentCulture);
                         set.WeightText = string.Empty;
-                        anyHint = true;
+                        rowHint = true;
                     }
 
                     if (set.TryParseRepetitions(out var repetitions) && repetitions == 0 && previousSet.Repetitions > 0)
                     {
                         set.RepetitionPlaceholder = previousSet.Repetitions.ToString(CultureInfo.CurrentCulture);
-                        anyHint = true;
+                        rowHint = true;
                     }
+                }
+
+                // Дата источника у подсказки — своя у каждого упражнения (см. ApplyPreviousSets).
+                if (rowHint)
+                {
+                    row.PulledFromDate = entry.SourceDate ?? previous.Date;
                 }
             }
         }
         finally
         {
             _isApplyingSets = false;
-
-            if (anyHint)
-            {
-                _pulledFromDate = previous.Date;
-            }
         }
     }
 
     /// <summary>Сообщает о смене состояния чтения.</summary>
     /// <remarks>
     /// Оба свойства уведомляются отсюда и только отсюда: они вычисляются от одного и того же
-    /// счётчика, и уведомление по одному разошлось бы с другим. Дата источника уведомляется здесь
-    /// же: подтягивание выходит раньше этой точки и на правке, где его вовсе не надо.
+    /// счётчика, и уведомление по одному разошлось бы с другим. Дата источника уведомляется в
+    /// <see cref="Refresh"/> после пересчёта по строкам, а не здесь.
     /// </remarks>
     private void UpdateLoading()
     {
         OnPropertyChanged(nameof(IsLoading));
         OnPropertyChanged(nameof(CanFill));
-        OnPropertyChanged(nameof(PulledFromDateText));
     }
 
     /// <summary>Заполняет подходы упражнений содержимым записи за дату либо очищает их.</summary>
@@ -875,6 +901,7 @@ public sealed partial class AddDayViewModel : LocalizedViewModel
     private void RebuildWindow()
     {
         _pulledFromDate = null;
+        _hasPulledSource = false;
 
         // Уведомление здесь не нужно: смена плана зовёт LoadPreviousCommand, а тот даже на правке
         // доводит дело до UpdateLoading.
@@ -1072,6 +1099,7 @@ public sealed partial class AddDayViewModel : LocalizedViewModel
         // Надпись у «Сохранить» зависит и от даты источника, поэтому уведомляется вместе с ним.
         if (!_isApplyingSets)
         {
+            OnPropertyChanged(nameof(PulledFromDateText));
             OnPropertyChanged(nameof(HasUnsavedChanges));
             OnPropertyChanged(nameof(HasPulledFromHint));
             OnPropertyChanged(nameof(HasUnsavedHint));
@@ -1087,6 +1115,8 @@ public sealed partial class AddDayViewModel : LocalizedViewModel
     /// </remarks>
     private void UpdateSaveState()
     {
+        RecomputePulledSource();
+
         if (SelectedPlan is not { } plan)
         {
             _canAccept = false;
@@ -1109,6 +1139,31 @@ public sealed partial class AddDayViewModel : LocalizedViewModel
         // горит «Не сохранено», и дата источника показывается вместе с ним.
         _hasZeroValues = current is not null
             && current.Exercises.Any(entry => entry.Sets.Any(set => set.Weight == 0m || set.Repetitions == 0));
+    }
+
+    /// <summary>
+    /// Пересчитывает оконный источник подтянутых значений по строкам.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="_hasPulledSource"/> — есть ли хоть одно подтянутое упражнение. <see cref="_pulledFromDate"/>
+    /// оконной «на основе…» показывается, только если у всех подтянутых одна дата; при разных
+    /// источниках он <c>null</c>, а дата показывается у каждого упражнения. Не подтянутые упражнения
+    /// в дату не входят. Источник берётся из строк, а не из даты записи: в «из любого плана» у
+    /// каждого упражнения свой источник, и одна дата записи (максимум) показала бы не ту, откуда
+    /// взяты значения.
+    /// </remarks>
+    private void RecomputePulledSource()
+    {
+        var pulled = Exercises
+            .Select(row => row.PulledFromDate)
+            .Where(date => date is not null)
+            .Select(date => date!.Value)
+            .ToList();
+
+        _hasPulledSource = pulled.Count > 0;
+
+        var distinct = pulled.Distinct().ToList();
+        _pulledFromDate = distinct.Count == 1 ? distinct[0] : null;
     }
 
     /// <summary>

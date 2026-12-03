@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace TrainingLog.Core.Models;
 
@@ -34,6 +35,20 @@ public sealed class ExerciseEntry
     public ICollection<TrainingSet> Sets { get; } = new ObservableCollection<TrainingSet>();
 
     public string? Notes { get; set; }
+
+    /// <summary>
+    /// Дата источника этого упражнения: день журнала, из которого взяты подтянутые значения.
+    /// </summary>
+    /// <remarks>
+    /// Не колонка базы (<see cref="NotMappedAttribute"/>) и не часть записи: заполняется только
+    /// собранным ответом <c>GetPreviousAnyPlanAsync</c>, где у каждого упражнения свой источник.
+    /// У записей из базы и у собранных без указания источника — <c>null</c>; окно дня тогда
+    /// берёт дату записи-источника (<c>TrainingSession.Date</c>). Пер-упражненческая дата нужна,
+    /// чтобы подпись «на основе…» не показывала самую свежую дату среди источников вместо той,
+    /// откуда взяты значения конкретного упражнения.
+    /// </remarks>
+    [NotMapped]
+    public DateOnly? SourceDate { get; set; }
 
     public TrainingSet AddSet(int repetitions, decimal weight)
     {

@@ -78,6 +78,24 @@ public sealed partial class PlanExerciseViewModel : ObservableObject
     [ObservableProperty]
     private bool _isNotesExpanded;
 
+    /// <summary>
+    /// День источника подтянутых значений этого упражнения; <c>null</c> — ничего не подтянуто.
+    /// </summary>
+    /// <remarks>
+    /// В режиме «из любого плана» каждое упражнение приходит из своего последнего выполнения,
+    /// и дата у каждого своя; одной оконной датой «на основе…» это не показать. Не подтянутое
+    /// упражнение источника не имеет.
+    /// </remarks>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PulledFromDateText))]
+    private DateOnly? _pulledFromDate;
+
+    /// <summary>Дата источника подтянутых значений этого упражнения: «08 октября 2026 [чт]» или пусто.</summary>
+    public string PulledFromDateText =>
+        PulledFromDate is { } date
+            ? $"{Dates.Format(date)} [{Dates.Weekday(date)}]"
+            : string.Empty;
+
     /// <summary>Подходы упражнения в порядке ввода — слева направо в центре окна.</summary>
     public ObservableCollection<SetInputViewModel> Sets { get; } = [];
 

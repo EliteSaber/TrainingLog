@@ -700,6 +700,35 @@ public sealed class TrainingSessionRepositoryTests
         Assert.Null(previous.Plan);
     }
 
+    /// <summary>
+    /// Пер-упражненческая дата источника (<c>ExerciseEntry.SourceDate</c>): своя у каждого, а не
+    /// самая свежая в <c>TrainingSession.Date</c>. Немаппимое поле, колонкой не становится.
+    /// </summary>
+    [Fact]
+    public async Task GetPreviousAnyPlanAsync_SourceDate_СвояУКаждогоУпражнения_ДатаЗаписиМаксимум()
+    {
+        using var database = new TemporaryDatabase();
+        var squat = await AddExerciseAsync(database, "Приседание");
+        var bench = await AddExerciseAsync(database, "Жим");
+        var plan = await AddPlanAsync(database, "Всё", squat, bench);
+
+        // Приседание — недавно, жим — давно, в разных записях.
+        await AddSessionWithSetsAsync(database, new DateOnly(2026, 10, 9), plan, 8, 60m);
+        var benchSession = new TrainingSession { Date = new DateOnly(2026, 10, 3), PlanName = "День" };
+        benchSession.AddExercise(bench).AddSet(5, 70m);
+        await database.SessionRepository.AddAsync(benchSession);
+
+        var previous = await database.SessionRepository.GetPreviousAnyPlanAsync(
+            [squat.Id, bench.Id], new DateOnly(2026, 10, 10));
+
+        // Своя дата у каждого упражнения…
+        Assert.Equal(new DateOnly(2026, 10, 9), previous!.Exercises.Single(e => e.ExerciseId == squat.Id).SourceDate);
+        Assert.Equal(new DateOnly(2026, 10, 3), previous.Exercises.Single(e => e.ExerciseId == bench.Id).SourceDate);
+
+        // …а дата записи — по-прежнему максимум среди источников.
+        Assert.Equal(new DateOnly(2026, 10, 9), previous.Date);
+    }
+
     /// <summary>Внутри одной записи при повторе упражнения берётся последнее по номеру выполнения.</summary>
     [Fact]
     public async Task GetPreviousAnyPlanAsync_ПовторУпражненияВОднойЗаписи_ПоследнийПоПорядку()

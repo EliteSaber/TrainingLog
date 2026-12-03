@@ -3087,8 +3087,12 @@ private static async Task<TrainingPlan> CreatePlanAsync(
         var benchRow = viewModel.Exercises.Single(row => row.Name == "Жим");
         Assert.Equal("60", Assert.Single(benchRow.Sets).WeightText);
 
-        // Дата источника — самая свежая среди источников.
-        Assert.Equal("(на основе 08 октября 2026 [чт])", viewModel.PulledFromDateText);
+        // Дата источника — у каждого упражнения своя: приседание с 05 октября, жим с 08 октября.
+        Assert.Equal("05 октября 2026 [пн]", squatRow.PulledFromDateText);
+        Assert.Equal("08 октября 2026 [чт]", benchRow.PulledFromDateText);
+
+        // Одной оконной «на основе…» нет: источники с разных дней, одну дату показать нельзя.
+        Assert.Equal(string.Empty, viewModel.PulledFromDateText);
     }
 
     /// <summary>

@@ -229,14 +229,26 @@
                   колонка * стоит уровнем выше. В горизонтальном StackPanel или колонке Auto такое
                   центрирование сломало бы перенос.
                 -->
-                <TextBlock Grid.Row="0"
-                           HorizontalAlignment="Center"
-                           FontSize="{DynamicResource SubtitleSize}"
-                           FontWeight="SemiBold"
-                           Margin="0,4,0,12"
-                           TextAlignment="Center"
-                           TextWrapping="Wrap"
-                           Text="{Binding Current.Name, TargetNullValue=''}" />
+                <!--
+                  Название упражнения + дата источника подтянутых значений. В режиме «из любого
+                  плана» у каждого упражнения свой источник, и одной оконной «на основе…» мало;
+                  подпись пуста у неподтянутого упражнения.
+                -->
+                <StackPanel Grid.Row="0" HorizontalAlignment="Center" Margin="0,4,0,12">
+                    <TextBlock HorizontalAlignment="Center"
+                               FontSize="{DynamicResource SubtitleSize}"
+                               FontWeight="SemiBold"
+                               TextAlignment="Center"
+                               TextWrapping="Wrap"
+                               Text="{Binding Current.Name, TargetNullValue=''}" />
+                    <TextBlock HorizontalAlignment="Center"
+                               FontSize="{DynamicResource BodySize}"
+                               Foreground="{DynamicResource TextPrimary}"
+                               Opacity="0.7"
+                               TextAlignment="Center"
+                               TextWrapping="Wrap"
+                               Text="{Binding Current.PulledFromDateText, TargetNullValue=''}" />
+                </StackPanel>
 
                 <!--
                   Подходы переносятся на вторую строку, а не уходят за окно: подходов у упражнения
