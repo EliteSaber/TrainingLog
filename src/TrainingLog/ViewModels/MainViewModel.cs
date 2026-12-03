@@ -120,8 +120,15 @@ public sealed partial class MainViewModel : LocalizedViewModel
         await RefreshAsync().ConfigureAwait(true);
     }
 
-    [ObservableProperty]
-    private string _title = Loc.T("Main.Title");
+    /// <summary>Заголовок окна `Main.Title`; перечитывается при смене языка (`PropertyChanged("")`).</summary>
+    /// <remarks>
+    /// Вычисляемое, а не кэшированное поле: при смене языка `AppLocale.Changed` →
+    /// `LocalizedViewModel` поднимает `PropertyChanged("")`, и `Loc.T` зовётся заново.
+    /// Кэшированное `_title` обновлялось бы только после перезапуска.
+    /// </remarks>
+#pragma warning disable CA1822 // привязка XAML `{Binding Title}` к экземпляру + перечитывание на смене языка
+    public string Title => Loc.T("Main.Title");
+#pragma warning restore CA1822
 
     [RelayCommand]
     private void OpenExercises() => _windowService.OpenExercises();

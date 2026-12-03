@@ -16,7 +16,28 @@ public sealed class MainViewModelTests : IDisposable
     /// </summary>
     private readonly TemporarySettings _settings = new();
 
-    public void Dispose() => _settings.Dispose();
+    public void Dispose()
+    {
+        _settings.Dispose();
+        AppLocale.Instance.Reset();
+    }
+
+    [Fact]
+    public void Title_ПеречитываетсяПриСменеЯзыка()
+    {
+        using var database = new TemporaryDatabase();
+
+        var viewModel = new MainViewModel(new FakeWindowService(), database.SessionRepository, _settings.Store);
+
+        AppLocale.Instance.Apply(LanguageRules.Russian);
+        Assert.Equal("Журнал тренировок", viewModel.Title);
+
+        AppLocale.Instance.Apply(LanguageRules.English);
+        Assert.Equal("Training log", viewModel.Title);
+
+        AppLocale.Instance.Apply(LanguageRules.Russian);
+        Assert.Equal("Журнал тренировок", viewModel.Title);
+    }
 
     [Fact]
     public void ПоУмолчанию_ПоказыватьТриДня()
