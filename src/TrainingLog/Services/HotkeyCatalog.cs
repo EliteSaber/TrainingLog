@@ -13,27 +13,41 @@ public enum HotkeyKind
     Slot,
 }
 
-/// <summary>Одно назначаемое действие: id, имя по-русски, умолчание.</summary>
+/// <summary>Одно назначаемое действие: id, ключ имени, умолчание.</summary>
 /// <remarks>
-/// Умолчание есть не у всех: «Сохранить» окна дня с Ctrl+S, стрелки выделения журнала с Up/Down,
-/// стрелки и пробел окна плана — у остальных его нет.
+/// Имя хранится **ключом** локализации (`Hotkey.&lt;Id&gt;`), не текстом: при смене языка подпись
+/// перечитывается. id и `DefaultGesture` каноничны и не локализуются. Умолчание есть не у всех:
+/// «Сохранить» окна дня с Ctrl+S, стрелки выделения журнала с Up/Down, стрелки и пробел окна плана.
 /// </remarks>
-public sealed record HotkeyAction(string Id, string Name, string? DefaultGesture, HotkeyKind Kind)
+public sealed record HotkeyAction(string Id, string? DefaultGesture, HotkeyKind Kind)
 {
+    /// <summary>Ключ локализации имени действия.</summary>
+    public string NameKey => "Hotkey." + Id;
+
+    /// <summary>Имя действия на текущем языке.</summary>
+    public string Name => Loc.T(NameKey);
+
     /// <summary>Пометка строковых и слотовых назначений: видна рядом с именем действия.</summary>
     public string Marker => Kind switch
     {
-        HotkeyKind.Row => "строка",
-        HotkeyKind.Slot => "упражнение",
+        HotkeyKind.Row => Loc.T("Hotkey.Marker.Row"),
+        HotkeyKind.Slot => Loc.T("Hotkey.Marker.Slot"),
         _ => string.Empty,
     };
 }
 
 /// <summary>Группа каталога: назначения одного окна в порядке вкладки.</summary>
-/// <param name="WindowName">Полное имя окна — заголовок его раздела в перечне.</param>
-/// <param name="ShortName">Короткое имя окна — подпись кнопки-перехода: восемь полных имён в один ряд не влезают.</param>
+/// <param name="WindowNameKey">Ключ полного имени окна — заголовок его раздела в перечне.</param>
+/// <param name="ShortNameKey">Ключ короткого имени окна — подпись кнопки-перехода.</param>
 /// <param name="Actions">Назначения окна в порядке вкладки.</param>
-public sealed record HotkeyGroup(string WindowName, string ShortName, IReadOnlyList<HotkeyAction> Actions);
+public sealed record HotkeyGroup(string WindowNameKey, string ShortNameKey, IReadOnlyList<HotkeyAction> Actions)
+{
+    /// <summary>Полное имя окна на текущем языке.</summary>
+    public string WindowName => Loc.T(WindowNameKey);
+
+    /// <summary>Короткое имя окна на текущем языке.</summary>
+    public string ShortName => Loc.T(ShortNameKey);
+}
 
 /// <summary>Каталог назначений: все кнопки всех окон, порядок групп = порядок вкладки.</summary>
 /// <remarks>
@@ -50,91 +64,90 @@ public static class HotkeyCatalog
 
     public static IReadOnlyList<HotkeyGroup> Groups { get; } =
     [
-        new HotkeyGroup("Главное окно «Журнал тренировок»", "Журнал",
+        new HotkeyGroup("Hotkey.Window.Main", "Hotkey.Short.Main",
         [
-            new HotkeyAction("Main.SettingsMenu", "Меню параметров", null, HotkeyKind.Window),
-            new HotkeyAction("Main.OpenExercises", "Упражнения", null, HotkeyKind.Window),
-            new HotkeyAction("Main.OpenPlans", "Планы", null, HotkeyKind.Window),
-            new HotkeyAction("Main.OpenSettings", "Параметры…", null, HotkeyKind.Window),
-            new HotkeyAction("Main.Apply", "Применить", null, HotkeyKind.Window),
-            new HotkeyAction("Main.FiltersToggle", "Свернуть/развернуть фильтр", null, HotkeyKind.Window),
-            new HotkeyAction("Main.AddDay", "Добавить день", null, HotkeyKind.Window),
-            new HotkeyAction("Main.SelectedUp", "Строка выше (↑)", "Up", HotkeyKind.Window),
-            new HotkeyAction("Main.SelectedDown", "Строка ниже (↓)", "Down", HotkeyKind.Window),
-            new HotkeyAction("Main.EditDay", "Редактировать день", null, HotkeyKind.Row),
-            new HotkeyAction("Main.ShowNote", "Показать примечание", null, HotkeyKind.Row),
+            new HotkeyAction("Main.SettingsMenu", null, HotkeyKind.Window),
+            new HotkeyAction("Main.OpenExercises", null, HotkeyKind.Window),
+            new HotkeyAction("Main.OpenPlans", null, HotkeyKind.Window),
+            new HotkeyAction("Main.OpenSettings", null, HotkeyKind.Window),
+            new HotkeyAction("Main.Apply", null, HotkeyKind.Window),
+            new HotkeyAction("Main.FiltersToggle", null, HotkeyKind.Window),
+            new HotkeyAction("Main.AddDay", null, HotkeyKind.Window),
+            new HotkeyAction("Main.SelectedUp", "Up", HotkeyKind.Window),
+            new HotkeyAction("Main.SelectedDown", "Down", HotkeyKind.Window),
+            new HotkeyAction("Main.EditDay", null, HotkeyKind.Row),
+            new HotkeyAction("Main.ShowNote", null, HotkeyKind.Row),
         ]),
 
-        new HotkeyGroup("Окно дня", "День",
+        new HotkeyGroup("Hotkey.Window.Day", "Hotkey.Short.Day",
         [
-            new HotkeyAction("Day.Previous", "Предыдущее упражнение (‹)", null, HotkeyKind.Window),
-            new HotkeyAction("Day.Next", "Следующее упражнение (›)", null, HotkeyKind.Window),
-            new HotkeyAction("Day.RemoveSet", "Убрать подход (−)", null, HotkeyKind.Window),
-            new HotkeyAction("Day.AddSet", "Добавить подход (+)", null, HotkeyKind.Window),
-            new HotkeyAction("Day.Save", "Сохранить", "Ctrl+S", HotkeyKind.Window),
-            new HotkeyAction("Day.SaveAndClose", "Сохранить и закрыть", null, HotkeyKind.Window),
-            new HotkeyAction("Day.Cancel", "Отменить", null, HotkeyKind.Window),
+            new HotkeyAction("Day.Previous", null, HotkeyKind.Window),
+            new HotkeyAction("Day.Next", null, HotkeyKind.Window),
+            new HotkeyAction("Day.RemoveSet", null, HotkeyKind.Window),
+            new HotkeyAction("Day.AddSet", null, HotkeyKind.Window),
+            new HotkeyAction("Day.Save", "Ctrl+S", HotkeyKind.Window),
+            new HotkeyAction("Day.SaveAndClose", null, HotkeyKind.Window),
+            new HotkeyAction("Day.Cancel", null, HotkeyKind.Window),
             ..Enumerable.Range(1, SlotCount).Select(number => new HotkeyAction(
                 $"{SlotIdPrefix}{number}",
-                $"Упражнение {number}",
                 null,
                 HotkeyKind.Slot)),
         ]),
 
-        new HotkeyGroup("Упражнения", "Упражнения",
+        new HotkeyGroup("Hotkey.Window.Exercises", "Hotkey.Short.Exercises",
         [
-            new HotkeyAction("Exercises.Import", "Импорт", null, HotkeyKind.Window),
-            new HotkeyAction("Exercises.Export", "Экспорт", null, HotkeyKind.Window),
-            new HotkeyAction("Exercises.Add", "Добавить", null, HotkeyKind.Window),
-            new HotkeyAction("Exercises.ToggleSort", "Сортировка «Название»", null, HotkeyKind.Window),
-            new HotkeyAction("Exercises.Edit", "Редактировать", null, HotkeyKind.Row),
-            new HotkeyAction("Exercises.Delete", "Удалить", null, HotkeyKind.Row),
+            new HotkeyAction("Exercises.Import", null, HotkeyKind.Window),
+            new HotkeyAction("Exercises.Export", null, HotkeyKind.Window),
+            new HotkeyAction("Exercises.Add", null, HotkeyKind.Window),
+            new HotkeyAction("Exercises.ToggleSort", null, HotkeyKind.Window),
+            new HotkeyAction("Exercises.Edit", null, HotkeyKind.Row),
+            new HotkeyAction("Exercises.Delete", null, HotkeyKind.Row),
         ]),
 
-        new HotkeyGroup("Правка упражнения", "Правка упражнения",
+        new HotkeyGroup("Hotkey.Window.EditExercise", "Hotkey.Short.EditExercise",
         [
-            new HotkeyAction("EditExercise.Accept", "Принять", null, HotkeyKind.Window),
-            new HotkeyAction("EditExercise.Cancel", "Отменить", null, HotkeyKind.Window),
+            new HotkeyAction("EditExercise.Accept", null, HotkeyKind.Window),
+            new HotkeyAction("EditExercise.Cancel", null, HotkeyKind.Window),
         ]),
 
-        new HotkeyGroup("Импорт упражнений", "Импорт",
+        new HotkeyGroup("Hotkey.Window.Import", "Hotkey.Short.Import",
         [
-            new HotkeyAction("Import.PickFile", "Выбрать файл…", null, HotkeyKind.Window),
-            new HotkeyAction("Import.Save", "Сохранить", null, HotkeyKind.Window),
-            new HotkeyAction("Import.Cancel", "Отменить", null, HotkeyKind.Window),
+            new HotkeyAction("Import.PickFile", null, HotkeyKind.Window),
+            new HotkeyAction("Import.Save", null, HotkeyKind.Window),
+            new HotkeyAction("Import.Cancel", null, HotkeyKind.Window),
         ]),
 
-        new HotkeyGroup("Планы", "Планы",
+        new HotkeyGroup("Hotkey.Window.Plans", "Hotkey.Short.Plans",
         [
-            new HotkeyAction("Plans.Add", "Добавить", null, HotkeyKind.Window),
-            new HotkeyAction("Plans.ToggleSort", "Сортировка «Название»", null, HotkeyKind.Window),
-            new HotkeyAction("Plans.Edit", "Редактировать", null, HotkeyKind.Row),
-            new HotkeyAction("Plans.Delete", "Удалить", null, HotkeyKind.Row),
+            new HotkeyAction("Plans.Add", null, HotkeyKind.Window),
+            new HotkeyAction("Plans.ToggleSort", null, HotkeyKind.Window),
+            new HotkeyAction("Plans.Edit", null, HotkeyKind.Row),
+            new HotkeyAction("Plans.Delete", null, HotkeyKind.Row),
         ]),
 
-        new HotkeyGroup("Правка плана", "Правка плана",
+        new HotkeyGroup("Hotkey.Window.EditPlan", "Hotkey.Short.EditPlan",
         [
-            new HotkeyAction("EditPlan.ResetBase", "Сбросить «На основе»", null, HotkeyKind.Window),
-            new HotkeyAction("EditPlan.Accept", "Принять", null, HotkeyKind.Window),
-            new HotkeyAction("EditPlan.Cancel", "Отменить", null, HotkeyKind.Window),
-            new HotkeyAction("EditPlan.MoveUp", "Выше (↑)", null, HotkeyKind.Row),
-            new HotkeyAction("EditPlan.MoveDown", "Ниже (↓)", null, HotkeyKind.Row),
-            new HotkeyAction("EditPlan.Remove", "Убрать (✕)", null, HotkeyKind.Row),
+            new HotkeyAction("EditPlan.ResetBase", null, HotkeyKind.Window),
+            new HotkeyAction("EditPlan.Accept", null, HotkeyKind.Window),
+            new HotkeyAction("EditPlan.Cancel", null, HotkeyKind.Window),
+            new HotkeyAction("EditPlan.MoveUp", null, HotkeyKind.Row),
+            new HotkeyAction("EditPlan.MoveDown", null, HotkeyKind.Row),
+            new HotkeyAction("EditPlan.Remove", null, HotkeyKind.Row),
             // Одна пара стрелок на оба блока: две пары в одном окне конфликтовали бы между собой
             // («Up» занят дважды), а вкладка считает конфликт по окну.
-            new HotkeyAction("EditPlan.SelectedUp", "Строка выше (↑)", "Up", HotkeyKind.Window),
-            new HotkeyAction("EditPlan.SelectedDown", "Строка ниже (↓)", "Down", HotkeyKind.Window),
-            new HotkeyAction("EditPlan.ToggleCheck", "Отметка упражнения", "Space", HotkeyKind.Row),
-            new HotkeyAction("EditPlan.BlockLeft", "Блок слева: все упражнения (←)", "Left", HotkeyKind.Window),
-            new HotkeyAction("EditPlan.BlockRight", "Блок справа: порядок в плане (→)", "Right", HotkeyKind.Window),
+            new HotkeyAction("EditPlan.SelectedUp", "Up", HotkeyKind.Window),
+            new HotkeyAction("EditPlan.SelectedDown", "Down", HotkeyKind.Window),
+            new HotkeyAction("EditPlan.ToggleCheck", "Space", HotkeyKind.Row),
+            new HotkeyAction("EditPlan.BlockLeft", "Left", HotkeyKind.Window),
+            new HotkeyAction("EditPlan.BlockRight", "Right", HotkeyKind.Window),
         ]),
 
-        new HotkeyGroup("Параметры", "Параметры",
+        new HotkeyGroup("Hotkey.Window.Settings", "Hotkey.Short.Settings",
         [
-            new HotkeyAction("Settings.PickDirectory", "Обзор…", null, HotkeyKind.Window),
-            new HotkeyAction("Settings.PickFile", "Выбрать файл…", null, HotkeyKind.Window),
-            new HotkeyAction("Settings.Save", "Сохранить", null, HotkeyKind.Window),
-            new HotkeyAction("Settings.Cancel", "Отменить", null, HotkeyKind.Window),
+            new HotkeyAction("Settings.PickDirectory", null, HotkeyKind.Window),
+            new HotkeyAction("Settings.PickFile", null, HotkeyKind.Window),
+            new HotkeyAction("Settings.Save", null, HotkeyKind.Window),
+            new HotkeyAction("Settings.Cancel", null, HotkeyKind.Window),
         ]),
     ];
 

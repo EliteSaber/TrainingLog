@@ -10,7 +10,7 @@ using TrainingLog.Services;
 namespace TrainingLog.ViewModels;
 
 /// <summary>Главное окно: какие дни показывать, сами дни и добавление нового дня.</summary>
-public sealed partial class MainViewModel : ObservableObject
+public sealed partial class MainViewModel : LocalizedViewModel
 {
     private readonly ITrainingSessionRepository _sessionRepository;
     private readonly IWindowService _windowService;
@@ -70,6 +70,9 @@ public sealed partial class MainViewModel : ObservableObject
         var settings = settingsStore.Load();
 
         DaysCount = settings.DaysCount;
+
+        // Язык мог быть изменён в окне параметров: перечитанный файл — источник истины.
+        AppLocale.Instance.Apply(settings.Language);
         _appliedDaysCount = settings.DaysCount;
         IsFiltersExpanded = !settings.CollapseFiltersOnStartup;
         _databasePath = settings.DatabasePath;
@@ -103,19 +106,22 @@ public sealed partial class MainViewModel : ObservableObject
 
         DaysCount = settings.DaysCount;
 
+        // Язык мог быть изменён в окне параметров: перечитанный файл — источник истины.
+        AppLocale.Instance.Apply(settings.Language);
+
         if (settings.DatabasePath != _databasePath)
         {
             _databasePath = settings.DatabasePath;
 
             DatabaseAddressChanged?.Invoke(
-                "Место базы данных изменено. Подключение к новой базе произойдёт при следующем запуске.");
+                Loc.T("Main.DatabaseAddressChanged"));
         }
 
         await RefreshAsync().ConfigureAwait(true);
     }
 
     [ObservableProperty]
-    private string _title = "Журнал тренировок";
+    private string _title = Loc.T("Main.Title");
 
     [RelayCommand]
     private void OpenExercises() => _windowService.OpenExercises();
@@ -188,7 +194,7 @@ public sealed partial class MainViewModel : ObservableObject
     private bool _isFiltersExpanded;
 
     /// <summary>Подсказка кнопки-шеврона: действие, которое она выполнит.</summary>
-    public string FiltersToggleText => IsFiltersExpanded ? "Свернуть даты" : "Развернуть даты";
+    public string FiltersToggleText => IsFiltersExpanded ? Loc.T("Main.Filters.Collapse") : Loc.T("Main.Filters.Expand");
 
     /// <summary>
     /// Применённый фильтр: то, что реально ушло в журнал и пересобрало список.
@@ -228,10 +234,10 @@ public sealed partial class MainViewModel : ObservableObject
             return (_appliedFrom, _appliedTo) switch
             {
                 ({ } from, { } to) => $"{ShortDate(from)} — {ShortDate(to)} {count}",
-                ({ } from, null) => $"С {ShortDate(from)} {count}",
-                (null, { } to) => $"До {ShortDate(to)} {count}",
-                _ when _appliedShowAll => "Все записи",
-                _ => $"Последние {_appliedDaysCount.ToString(CultureInfo.InvariantCulture)}"
+                ({ } from, null) => Loc.T("Main.Filter.FromDate", ShortDate(from), count),
+                (null, { } to) => Loc.T("Main.Filter.ToDate", ShortDate(to), count),
+                _ when _appliedShowAll => Loc.T("Main.Filter.All"),
+                _ => Loc.T("Main.Filter.LastDays", _appliedDaysCount.ToString(CultureInfo.InvariantCulture))
             };
         }
     }
@@ -248,7 +254,7 @@ public sealed partial class MainViewModel : ObservableObject
     /// а не «записей нет вовсе».
     /// </summary>
     [ObservableProperty]
-    private string _emptyText = "Записей пока нет";
+    private string _emptyText = Loc.T("Main.Empty");
 
     /// <summary>Снимает нижнюю границу без перечитывания: фильтр применяется кнопкой.</summary>
     [RelayCommand]
@@ -408,8 +414,8 @@ public sealed partial class MainViewModel : ObservableObject
             }
 
             EmptyText = from is not null || to is not null
-                ? "За выбранный период записей нет"
-                : "Записей пока нет";
+                ? Loc.T("Main.EmptyFiltered")
+                : Loc.T("Main.Empty");
 
             // Снимок применённого фильтра — вместе со списком: сводка свёрнутой шапки не должна
             // показывать значения, которые ещё не дошли до журнала.

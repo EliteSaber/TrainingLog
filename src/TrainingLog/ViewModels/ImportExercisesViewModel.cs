@@ -3,13 +3,14 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using TrainingLog.Core;
 using TrainingLog.Core.Repositories;
+using TrainingLog.Services;
 
 namespace TrainingLog.ViewModels;
 
 /// <summary>
 /// Импорт упражнений из текстового файла в справочник, по одному упражнению на строку.
 /// </summary>
-public sealed partial class ImportExercisesViewModel : ObservableObject
+public sealed partial class ImportExercisesViewModel : LocalizedViewModel
 {
     private readonly IExerciseRepository _repository;
 
@@ -29,7 +30,7 @@ public sealed partial class ImportExercisesViewModel : ObservableObject
 
         _repository = repository;
 
-        Summary = "Файл можно перетащить в окно или выбрать кнопкой. Упражнения читаются по одному в строке.";
+        Summary = Loc.T("Import.Summary");
     }
 
     /// <summary>
@@ -108,7 +109,7 @@ public sealed partial class ImportExercisesViewModel : ObservableObject
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
         {
-            ShowRefusal($"Не удалось прочитать файл «{Path.GetFileName(path)}»: нет прав на чтение, файл занят другой программой или это не файл.");
+            ShowRefusal(Loc.T("Import.ReadFailed", Path.GetFileName(path)));
             return;
         }
 
@@ -119,8 +120,8 @@ public sealed partial class ImportExercisesViewModel : ObservableObject
         Status = string.Empty;
 
         Summary = accepted.Count == lines.Count
-            ? $"Прочитано строк: {lines.Count}. Все строки приняты."
-            : $"Прочитано строк: {lines.Count}, в поле: {accepted.Count}. Отброшены пустые, длиннее {NameRules.MaxNameLength} и повторяющиеся.";
+            ? Loc.T("Import.ReadAll", lines.Count)
+            : Loc.T("Import.ReadPartial", lines.Count, accepted.Count, NameRules.MaxNameLength);
     }
 
     /// <summary>Отказ, о котором окно знает само: перетащили не то.</summary>
@@ -156,7 +157,7 @@ public sealed partial class ImportExercisesViewModel : ObservableObject
 
             if (outcome != ImportExercisesOutcome.Imported)
             {
-                Status = "Не удалось записать упражнения: одно из названий уже занято в справочнике. Обновите окно упражнений и повторите.";
+                Status = Loc.T("Import.WriteFailed");
                 return;
             }
         }

@@ -3,8 +3,8 @@ using System.Globalization;
 namespace TrainingLog.Tests;
 
 /// <summary>
-/// Культура на время проверки: сокращение дня недели берётся у <see cref="CultureInfo.CurrentCulture"/>,
-/// и без фиксации ожидаемое значение зависело бы от культуры машины. Прежняя культура возвращается
+/// <see cref="CultureInfo.CurrentCulture"/> на время проверки (разбор чисел; сокращение дня недели
+/// через `Loc.Culture` при неприменённом языке приложения). Прежняя культура возвращается
 /// в <see cref="Dispose"/>.
 /// </summary>
 internal sealed class CultureScope : IDisposable

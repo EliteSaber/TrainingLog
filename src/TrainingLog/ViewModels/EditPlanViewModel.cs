@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using TrainingLog.Core;
 using TrainingLog.Core.Models;
 using TrainingLog.Core.Repositories;
+using TrainingLog.Services;
 
 namespace TrainingLog.ViewModels;
 
@@ -13,7 +14,7 @@ namespace TrainingLog.ViewModels;
 /// Правка одного плана в модальном окне. Окно общее для добавления и правки: различаются только
 /// набор планов для проверки дубля и команда, которая сохраняет.
 /// </summary>
-public sealed partial class EditPlanViewModel : ObservableObject
+public sealed partial class EditPlanViewModel : LocalizedViewModel
 {
     private readonly TrainingPlan _plan;
     private readonly bool _isNew;
@@ -137,7 +138,7 @@ public sealed partial class EditPlanViewModel : ObservableObject
     public bool Accepted { get; private set; }
 
     /// <summary>Подпись кнопки подтверждения: у добавления и правки она разная, а окно одно.</summary>
-    public string AcceptText => _isNew ? "Добавить" : "Принять";
+    public string AcceptText => _isNew ? Loc.T("Common.Add") : Loc.T("Common.Accept");
 
     /// <summary>Пересчитывает состояние чекбокса «Выбрать все» по отметкам строк.</summary>
     /// <param name="checkedCount">Сколько строк отмечено.</param>

@@ -1,6 +1,7 @@
 <Window x:Class="TrainingLog.Windows.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="clr-namespace:TrainingLog.Markup"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="clr-namespace:TrainingLog.ViewModels"
@@ -13,7 +14,7 @@
         Background="{DynamicResource WindowBackground}"
         Foreground="{DynamicResource TextPrimary}"
         Style="{DynamicResource AppWindowStyle}"
-        Title="Параметры"
+        Title="{loc:Loc Settings.Title}"
         ShowInTaskbar="True"
         WindowStartupLocation="CenterScreen">
     <!--
@@ -95,7 +96,7 @@
                     Grid.Row="1"
                     Padding="10,10,10,0">
 
-            <TabItem Header="Общие">
+            <TabItem Header="{loc:Loc Settings.Tab.General}">
                 <!--
                   Скролл на случай, когда содержимое не помещается: окно уменьшили или шрифт
                   увеличили. WPF окна не прокручивает сам, и лишнее просто уходило за край.
@@ -123,6 +124,7 @@
                             Padding="0,12,2,0">
                         <Grid>
                             <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
@@ -161,7 +163,7 @@
                                            VerticalAlignment="Center"
                                            Background="Transparent"
                                            TextWrapping="Wrap"
-                                           Text="Количество отображаемых дней"
+                                           Text="{loc:Loc Settings.DaysCount}"
                                            helpers:ClickToFocus.Target="{Binding ElementName=DaysCountBox}" />
 
                                 <TextBox x:Name="DaysCountBox"
@@ -196,7 +198,7 @@
                                            VerticalAlignment="Center"
                                            Background="Transparent"
                                            TextWrapping="Wrap"
-                                           Text="Директория БД"
+                                           Text="{loc:Loc Settings.DbDirectory}"
                                            helpers:ClickToFocus.Target="{Binding ElementName=DirectoryBox}" />
 
                                 <TextBox x:Name="DirectoryBox"
@@ -211,7 +213,7 @@
                                         Margin="8,0,0,0"
                                         VerticalAlignment="Center"
                                         Style="{StaticResource GlassButtonSoft}"
-                                        Content="Обзор…"
+                                        Content="{loc:Loc Common.Browse}"
                                         helpers:Hotkey.Id="Settings.PickDirectory"
                                         Click="OnPickDirectory" />
                             </Grid>
@@ -227,7 +229,7 @@
                                            VerticalAlignment="Center"
                                            Background="Transparent"
                                            TextWrapping="Wrap"
-                                           Text="Наименование БД"
+                                           Text="{loc:Loc Settings.DbName}"
                                            helpers:ClickToFocus.Target="{Binding ElementName=NameBox}" />
 
                                 <TextBox x:Name="NameBox"
@@ -242,7 +244,7 @@
                                         Margin="8,0,0,0"
                                         VerticalAlignment="Center"
                                         Style="{StaticResource GlassButtonSoft}"
-                                        Content="Выбрать файл…"
+                                        Content="{loc:Loc Common.PickFile}"
                                         helpers:Hotkey.Id="Settings.PickFile"
                                         Click="OnPickDatabaseFile" />
                             </Grid>
@@ -277,7 +279,7 @@
                                            VerticalAlignment="Center"
                                            Background="Transparent"
                                            TextWrapping="Wrap"
-                                           Text="Шрифт"
+                                           Text="{loc:Loc Settings.Font}"
                                            helpers:ClickToFocus.Target="{Binding ElementName=FontSearchBox}" />
 
                                 <Grid Grid.Column="1"
@@ -295,7 +297,7 @@
                                     <TextBox x:Name="FontSearchBox"
                                              Grid.Row="0"
                                              Padding="4,3,30,3"
-                                             ToolTip="Поиск — по имени шрифта"
+                                             ToolTip="{loc:Loc Settings.FontSearchTip}"
                                              Text="{Binding FontSearch, UpdateSourceTrigger=PropertyChanged}" />
 
                                     <!--
@@ -328,7 +330,7 @@
                                             Style="{StaticResource GlassButtonIconFlat}"
                                             Command="{Binding ClearFontSearchCommand}"
                                             Visibility="{Binding HasFontSearch, Converter={StaticResource BooleanToVisibilityConverter}}"
-                                            ToolTip="Очистить поиск">
+                                            ToolTip="{loc:Loc Common.ClearSearch}">
                                         <Path Width="9"
                                               Height="9"
                                               Data="{StaticResource ClearGlyph}"
@@ -358,7 +360,7 @@
                                                VerticalAlignment="Center"
                                                Foreground="{DynamicResource TextSecondary}"
                                                IsHitTestVisible="False"
-                                               Text="Шрифтов не найдено"
+                                               Text="{loc:Loc Settings.FontsNotFound}"
                                                Visibility="{Binding IsFontListEmpty, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                 </Grid>
                             </Grid>
@@ -378,7 +380,7 @@
                                            VerticalAlignment="Center"
                                            Background="Transparent"
                                            TextWrapping="Wrap"
-                                           Text="Размер шрифта"
+                                           Text="{loc:Loc Settings.FontSize}"
                                            helpers:ClickToFocus.Target="{Binding ElementName=ScaleBox}" />
 
                                 <ComboBox x:Name="ScaleBox"
@@ -408,7 +410,7 @@
                                            VerticalAlignment="Center"
                                            Background="Transparent"
                                            TextWrapping="Wrap"
-                                           Text="Тема"
+                                           Text="{loc:Loc Settings.Theme}"
                                            helpers:ClickToFocus.Target="{Binding ElementName=ThemeBox}" />
 
                                 <ComboBox x:Name="ThemeBox"
@@ -432,8 +434,8 @@
                                       Margin="0,14,0,0"
                                       HorizontalAlignment="Left"
                                       VerticalAlignment="Center"
-                                      Content="Свёрнутый фильтр при запуске"
-                                      ToolTip="Применяется при следующем запуске программы"
+                                      Content="{loc:Loc Settings.CollapseFilters}"
+                                      ToolTip="{loc:Loc Settings.AppliedNextStart}"
                                       IsChecked="{Binding CollapseFiltersOnStartup}" />
 
                             <!--
@@ -458,7 +460,7 @@
                                            VerticalAlignment="Center"
                                            Background="Transparent"
                                            TextWrapping="Wrap"
-                                           Text="Примечание"
+                                           Text="{loc:Loc Common.Note}"
                                            helpers:ClickToFocus.Target="{Binding ElementName=NotesExpansionBox}" />
 
                                 <ComboBox x:Name="NotesExpansionBox"
@@ -470,7 +472,7 @@
                                           ItemsSource="{Binding NotesExpansionOptions}"
                                           SelectedItem="{Binding SelectedNotesExpansion}"
                                           DisplayMemberPath="Display"
-                                          ToolTip="Применяется при следующем открытии окна дня" />
+                                          ToolTip="{loc:Loc Settings.AppliedNextDay}" />
                             </Grid>
 
                             <!--
@@ -497,7 +499,7 @@
                                            VerticalAlignment="Center"
                                            Background="Transparent"
                                            TextWrapping="Wrap"
-                                           Text="Откуда брать значения"
+                                           Text="{loc:Loc Settings.PreviousValuesSource}"
                                            helpers:ClickToFocus.Target="{Binding ElementName=PreviousValuesSourceBox}" />
 
                                 <ComboBox x:Name="PreviousValuesSourceBox"
@@ -509,14 +511,39 @@
                                           ItemsSource="{Binding PreviousValuesSourceOptions}"
                                           SelectedItem="{Binding SelectedPreviousValuesSource}"
                                           DisplayMemberPath="Display"
-                                          ToolTip="Применяется при следующем открытии окна дня" />
+                                          ToolTip="{loc:Loc Settings.AppliedNextDay}" />
+                            </Grid>
+
+                            <!-- Язык интерфейса: русский (по умолчанию) или английский; применяется на месте. -->
+                            <Grid Grid.Row="10" Margin="0,12,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <TextBlock Grid.Column="0"
+                                           VerticalAlignment="Center"
+                                           Background="Transparent"
+                                           TextWrapping="Wrap"
+                                           Text="{loc:Loc Settings.Language}"
+                                           helpers:ClickToFocus.Target="{Binding ElementName=LanguageBox}" />
+
+                                <ComboBox x:Name="LanguageBox"
+                                          Grid.Column="1"
+                                          Margin="8,0,0,0"
+                                          MinWidth="160"
+                                          HorizontalAlignment="Left"
+                                          VerticalAlignment="Center"
+                                          ItemsSource="{Binding LanguageOptions}"
+                                          SelectedItem="{Binding SelectedLanguage}"
+                                          DisplayMemberPath="Display" />
                             </Grid>
                         </Grid>
                     </Border>
                 </ScrollViewer>
             </TabItem>
 
-            <TabItem Header="Горячие клавиши">
+            <TabItem Header="{loc:Loc Settings.Tab.Hotkeys}">
                 <!--
                   Одна колонка: группы друг под другом, каждая — список строк своего окна.
                   Прокрутка одна на вкладку: комбинаций десятки, и fixed высот вложенных списков
@@ -547,7 +574,7 @@
                         <TextBlock Grid.Column="0"
                                    VerticalAlignment="Center"
                                    Background="Transparent"
-                                   Text="Поиск"
+                                   Text="{loc:Loc Common.Search}"
                                    helpers:ClickToFocus.Target="{Binding ElementName=HotkeySearchBox}" />
 
                         <Grid Grid.Column="1"
@@ -566,7 +593,7 @@
                                 <TextBox x:Name="HotkeySearchBox"
                                          Padding="4,3,30,3"
                                          VerticalContentAlignment="Center"
-                                         ToolTip="Поиск по названию действия или окна"
+                                         ToolTip="{loc:Loc Settings.HotkeySearchTip}"
                                          Text="{Binding HotkeySearch, UpdateSourceTrigger=PropertyChanged}" />
 
                                 <!--
@@ -583,7 +610,7 @@
                                         Style="{StaticResource GlassButtonIconFlat}"
                                         Command="{Binding ClearHotkeySearchCommand}"
                                         Visibility="{Binding HasHotkeySearch, Converter={StaticResource BooleanToVisibilityConverter}}"
-                                        ToolTip="Очистить поиск">
+                                        ToolTip="{loc:Loc Common.ClearSearch}">
                                     <Path Width="9"
                                           Height="9"
                                           Data="{StaticResource ClearGlyph}"
@@ -597,9 +624,9 @@
                             <CheckBox Grid.Column="1"
                                       Margin="8,0,0,0"
                                       VerticalAlignment="Center"
-                                      Content="только изменённые"
+                                      Content="{loc:Loc Settings.OnlyChanged}"
                                       IsChecked="{Binding HotkeyChangedOnly, Mode=TwoWay}"
-                                      ToolTip="Показывать только назначения, отличающиеся от умолчания" />
+                                      ToolTip="{loc:Loc Settings.OnlyChangedTip}" />
                         </Grid>
                     </Grid>
 
@@ -754,7 +781,7 @@
                                                  GotKeyboardFocus="OnCaptureGotFocus"
                                                  PreviewKeyDown="OnCaptureKeyDown"
                                                  PreviewLostKeyboardFocus="OnCaptureLostFocus"
-                                                 ToolTip="Нажмите комбинацию; Esc — вернуть предыдущую">
+                                                 ToolTip="{loc:Loc Settings.CaptureTip}">
                                             <TextBox.Style>
                                                 <!--
                                                   BasedOn обязателен: локальный стиль вытесняет неявный
@@ -784,7 +811,7 @@
                                                 Style="{StaticResource GlassButtonIconSoft}"
                                                 Command="{Binding ClearCommand}"
                                                 Content="✕"
-                                                ToolTip="Убрать назначение (вернуть умолчание)" />
+                                                ToolTip="{loc:Loc Settings.RemoveAssignment}" />
                                     </Grid>
                                 </DataTemplate>
 
@@ -799,13 +826,13 @@
                                    VerticalAlignment="Center"
                                    Foreground="{DynamicResource TextSecondary}"
                                    IsHitTestVisible="False"
-                                   Text="Ничего не найдено"
+                                   Text="{loc:Loc Settings.NothingFound}"
                                    Visibility="{Binding IsHotkeyListingEmpty, Converter={StaticResource BooleanToVisibilityConverter}}" />
                     </Grid>
                 </Grid>
             </TabItem>
 
-            <TabItem Header="Окна">
+            <TabItem Header="{loc:Loc Settings.Tab.Windows}">
                 <!--
                   Размеры окон по умолчанию: по строке на каждое окно приложения. Число вводится
                   в поле или меняется перетаскиванием: зажал левую кнопку и повёл мышь вправо —
@@ -850,15 +877,15 @@
                                 <ColumnDefinition Width="112" />
                             </Grid.ColumnDefinitions>
 
-                            <TextBlock Grid.Column="0" Text="Окно" />
+                            <TextBlock Grid.Column="0" Text="{loc:Loc Settings.Window}" />
 
                             <TextBlock Grid.Column="1"
                                        HorizontalAlignment="Center"
-                                       Text="Ширина" />
+                                       Text="{loc:Loc Settings.Width}" />
 
                             <TextBlock Grid.Column="2"
                                        HorizontalAlignment="Center"
-                                       Text="Высота" />
+                                       Text="{loc:Loc Settings.Height}" />
                         </Grid>
 
                         <!--
@@ -913,7 +940,7 @@
                                                    VerticalAlignment="Center"
                                                    HorizontalAlignment="Center"
                                                    Foreground="{DynamicResource TextSecondary}"
-                                                   Text="по содержимому"
+                                                   Text="{loc:Loc Settings.ByContent}"
                                                    Visibility="{Binding IsContentHeight, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                     </Grid>
                                 </DataTemplate>
@@ -964,12 +991,12 @@
             <Button Style="{StaticResource GlassButtonSoft}"
                     Command="{Binding SaveCommand}"
                     helpers:Hotkey.Id="Settings.Save"
-                    Content="Сохранить"
+                    Content="{loc:Loc Common.Save}"
                     IsDefault="True" />
 
             <Button Margin="4,0,0,0"
                     Style="{StaticResource GlassButtonSoft}"
-                    Content="Отменить"
+                    Content="{loc:Loc Common.Cancel}"
                     helpers:Hotkey.Id="Settings.Cancel"
                     Click="OnCancelClick" />
         </StackPanel>

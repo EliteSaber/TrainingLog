@@ -123,6 +123,9 @@ public partial class SettingsWindow : Window
             // Тема — тем же порядком: применённая тема обязана совпадать с записанной.
             AppTheme.Apply(_viewModel.SelectedTheme.Value);
 
+            // Язык применяется на месте, как тема; в файле он уже записан.
+            AppLocale.Instance.Apply(_viewModel.SelectedLanguage.Value);
+
             // Файл переписан: сервис перечитает его и соберёт живущие окна пересборкой привязок.
             // Windows-диалоги привязки пересоздают при показе, поэтому здесь только живущие.
             _hotkeys.NotifyChanged();
@@ -240,7 +243,7 @@ public partial class SettingsWindow : Window
     /// Коротко умышленно: поле захвата шириной 120px, и полное «Нажмите комбинацию…» в нём
     /// не помещается; остальное показывают подсветка и тултип поля.
     /// </remarks>
-    private const string CaptureHint = "Комбинация…";
+    private static string CaptureHint => Loc.T("Settings.CaptureHint");
 
     /// <summary>Уход фокуса без подтверждения (Tab, клик мимо): вернуть значение до захвата.</summary>
     /// <remarks>
@@ -436,7 +439,7 @@ public partial class SettingsWindow : Window
         {
             InitialDirectory = _viewModel.DatabaseDirectory,
             FileName = _viewModel.DatabaseName,
-            Filter = "База данных (*.db)|*.db|Все файлы (*.*)|*.*",
+            Filter = Loc.T("Dialog.DbFilter"),
         };
 
         if (dialog.ShowDialog(this) is true)
@@ -477,6 +480,9 @@ public partial class SettingsWindow : Window
         {
             AppFonts.Apply(_viewModel.SavedFontName, _viewModel.SavedFontSizePercent);
             AppTheme.Apply(_viewModel.SavedTheme);
+
+            // Выход без сохранения возвращает язык к срезу файла.
+            AppLocale.Instance.Apply(_viewModel.SavedLanguage);
 
             // Размеры — тем же порядком: окна, подстроенные предпросмотром, возвращаются к
             // прежнему виду, а не остаются с размером, который не записан.

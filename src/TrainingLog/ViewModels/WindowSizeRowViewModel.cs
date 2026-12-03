@@ -18,7 +18,7 @@ namespace TrainingLog.ViewModels;
 /// оставит число вне границ, а введённое руками число проверяется при сохранении — иначе
 /// промежуточное «8» на пути к «800» затиралось бы минимумом окна.
 /// </remarks>
-public sealed partial class WindowSizeRowViewModel : ObservableObject
+public sealed partial class WindowSizeRowViewModel : LocalizedViewModel
 {
     private readonly SettingsViewModel _owner;
 
@@ -34,7 +34,7 @@ public sealed partial class WindowSizeRowViewModel : ObservableObject
         _owner = owner;
 
         Id = entry.Id;
-        Title = entry.Title;
+        _titleKey = entry.TitleKey;
         MinimumWidth = entry.MinWidth;
         MinimumHeight = entry.MinHeight;
 
@@ -54,7 +54,9 @@ public sealed partial class WindowSizeRowViewModel : ObservableObject
     public string Id { get; }
 
     /// <summary>Название окна: как окно называется в приложении.</summary>
-    public string Title { get; }
+    public string Title => Loc.T(_titleKey);
+
+    private readonly string _titleKey;
 
     /// <summary>Минимальная ширина окна: уже неё окно схлопывается.</summary>
     public int MinimumWidth { get; }
@@ -95,12 +97,12 @@ public sealed partial class WindowSizeRowViewModel : ObservableObject
         {
             if (Width < MinimumWidth)
             {
-                return $"Ширина окна «{Title}» должна быть не меньше {MinimumWidth}.";
+                return Loc.T("Size.WidthMin", Title, MinimumWidth);
             }
 
             if (Width > WindowSizeRules.MaxSize)
             {
-                return $"Ширина окна «{Title}» не может быть больше {WindowSizeRules.MaxSize}.";
+                return Loc.T("Size.WidthMax", Title, WindowSizeRules.MaxSize);
             }
 
             if (!HasHeight)
@@ -110,12 +112,12 @@ public sealed partial class WindowSizeRowViewModel : ObservableObject
 
             if (Height < MinimumHeight)
             {
-                return $"Высота окна «{Title}» должна быть не меньше {MinimumHeight}.";
+                return Loc.T("Size.HeightMin", Title, MinimumHeight);
             }
 
             if (Height > WindowSizeRules.MaxSize)
             {
-                return $"Высота окна «{Title}» не может быть больше {WindowSizeRules.MaxSize}.";
+                return Loc.T("Size.HeightMax", Title, WindowSizeRules.MaxSize);
             }
 
             return null;

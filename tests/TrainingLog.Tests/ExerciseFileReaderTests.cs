@@ -63,7 +63,7 @@ public sealed class ExerciseFileReaderTests
     {
         var bytes = new byte[] { first, second, 0x41, 0x00 };
 
-        var exception = Assert.Throws<NotSupportedException>(() => ExerciseFileReader.Decode(bytes));
+        var exception = Assert.Throws<UnsupportedEncodingException>(() => ExerciseFileReader.Decode(bytes));
 
         Assert.Contains("UTF-16", exception.Message);
     }

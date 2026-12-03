@@ -1,6 +1,7 @@
 <Window x:Class="TrainingLog.Windows.AddDayWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="clr-namespace:TrainingLog.Markup"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="clr-namespace:TrainingLog.ViewModels"
@@ -68,7 +69,7 @@
 
             <TextBlock Grid.Column="0"
                        VerticalAlignment="Center"
-                       Text="Дата" />
+                       Text="{loc:Loc Day.Date}" />
 
             <DatePicker Grid.Column="1"
                         Margin="8,0,0,0"
@@ -79,7 +80,7 @@
             <TextBlock Grid.Column="2"
                        Margin="16,0,8,0"
                        VerticalAlignment="Center"
-                       Text="План" />
+                       Text="{loc:Loc Day.Plan}" />
 
             <!-- 24 — высота кнопки календаря в шаблоне DatePicker: она задаёт высоту поля даты. -->
             <ComboBox Grid.Column="3"
@@ -184,7 +185,7 @@
                     Style="{StaticResource GlassButtonIconSoft}"
                     Command="{Binding PreviousCommand}"
                     helpers:Hotkey.Id="Day.Previous"
-                    ToolTip="Предыдущее упражнение">
+                    ToolTip="{loc:Loc Day.PreviousTip}">
                 <Path Height="22"
                       Stretch="Uniform"
                       Data="M 9,2 L 3,11 L 9,20 L 6,20 L 0,11 L 6,2 Z"
@@ -277,7 +278,7 @@
                             Style="{StaticResource GlassButtonIconSoft}"
                             Command="{Binding RemoveSetCommand}"
                             helpers:Hotkey.Id="Day.RemoveSet"
-                            ToolTip="Убрать подход">
+                            ToolTip="{loc:Loc Day.RemoveSetTip}">
                         <Path Width="22"
                               Height="22"
                               Stretch="Uniform"
@@ -342,7 +343,7 @@
                                                  Background="{DynamicResource SurfaceAlt}"
                                                  helpers:AllowedCharsInput.Allowed="DigitsWithSeparators"
                                                  helpers:SetFieldNavigation.Part="Weight"
-                                                 ToolTip="Вес, кг"
+                                                 ToolTip="{loc:Loc Day.WeightTip}"
                                                  Text="{Binding WeightText, UpdateSourceTrigger=PropertyChanged}" />
 
                                         <TextBlock HorizontalAlignment="Center"
@@ -372,7 +373,7 @@
                                                  HorizontalContentAlignment="Center"
                                                  helpers:AllowedCharsInput.Allowed="Digits"
                                                  helpers:SetFieldNavigation.Part="Repetitions"
-                                                 ToolTip="Повторения"
+                                                 ToolTip="{loc:Loc Common.Repetitions}"
                                                  Text="{Binding RepetitionText, UpdateSourceTrigger=PropertyChanged}" />
 
                                         <TextBlock HorizontalAlignment="Center"
@@ -395,7 +396,7 @@
                             Style="{StaticResource GlassButtonIconSoft}"
                             Command="{Binding AddSetCommand}"
                             helpers:Hotkey.Id="Day.AddSet"
-                            ToolTip="Добавить подход">
+                            ToolTip="{loc:Loc Day.AddSetTip}">
                         <Path Width="22"
                               Height="22"
                               Stretch="Uniform"
@@ -448,7 +449,7 @@
                           конвертером отдаёт Visible (ловушка 54).
                         -->
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="Примечание" />
+                            <TextBlock Text="{loc:Loc Common.Note}" />
 
                             <TextBlock Margin="6,0,0,0" Text="•">
                                 <TextBlock.Style>
@@ -485,7 +486,7 @@
                                     <StackPanel MaxWidth="320">
                                         <TextBlock Margin="0,0,0,4"
                                                    FontWeight="SemiBold"
-                                                   Text="Примечание прошлого дня" />
+                                                   Text="{loc:Loc Day.NotePast}" />
 
                                         <TextBlock MaxHeight="240"
                                                    TextWrapping="Wrap"
@@ -583,7 +584,7 @@
                     Style="{StaticResource GlassButtonIconSoft}"
                     Command="{Binding NextCommand}"
                     helpers:Hotkey.Id="Day.Next"
-                    ToolTip="Следующее упражнение">
+                    ToolTip="{loc:Loc Day.NextTip}">
                 <Path Height="22"
                       Stretch="Uniform"
                       Data="M 0,2 L 6,11 L 0,20 L 3,20 L 9,11 L 3,2 Z"
@@ -635,7 +636,7 @@
                            Margin="12,0,0,0"
                            VerticalAlignment="Center"
                            Foreground="{DynamicResource TextSecondary}"
-                           Text="Загрузка…"
+                           Text="{loc:Loc Day.Loading}"
                            Visibility="{Binding IsLoading, Converter={StaticResource BooleanToVisibilityConverter}}" />
             </Grid>
 
@@ -662,10 +663,10 @@
                         VerticalAlignment="Center"
                         Style="{StaticResource GlassButtonSoft}"
                         Command="{Binding SaveCommand}"
-                        AutomationProperties.Name="Сохранить"
+                        AutomationProperties.Name="{loc:Loc Common.Save}"
                         helpers:BusyButton.IsBusy="{Binding IsSaving}"
                         helpers:Hotkey.Id="Day.Save"
-                        Content="Сохранить"
+                        Content="{loc:Loc Common.Save}"
                         IsDefault="True" />
 
                 <!--
@@ -714,16 +715,16 @@
                             VerticalAlignment="Center">
                     <Button Style="{StaticResource GlassButtonSoft}"
                             Command="{Binding SaveAndCloseCommand}"
-                            AutomationProperties.Name="Сохранить и закрыть"
+                            AutomationProperties.Name="{loc:Loc Common.SaveAndClose}"
                             helpers:BusyButton.IsBusy="{Binding IsSaving}"
                             helpers:Hotkey.Id="Day.SaveAndClose"
-                            Content="Сохранить и закрыть" />
+                            Content="{loc:Loc Common.SaveAndClose}" />
 
                     <Button Margin="4,0,0,0"
                             Style="{StaticResource GlassButtonSoft}"
                             Click="OnCancelClick"
                             helpers:Hotkey.Id="Day.Cancel"
-                            Content="Отменить" />
+                            Content="{loc:Loc Common.Cancel}" />
                 </StackPanel>
             </Grid>
 

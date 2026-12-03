@@ -1,5 +1,6 @@
 using TrainingLog.Core.Models;
 using TrainingLog.Core.Settings;
+using TrainingLog.Services;
 using TrainingLog.ViewModels;
 
 namespace TrainingLog.Tests;
@@ -1154,7 +1155,9 @@ public sealed class MainViewModelTests : IDisposable
         Assert.Equal(expected, Dates.Format(new DateOnly(year, month, day)));
 
     /// <summary>
-    /// Сокращение дня недели берётся у текущей культуры — то же, что показывает строка журнала.
+    /// Сокращение дня недели берётся у <see cref="Loc.Culture"/>; при неприменённом языке приложения —
+    /// машинная культура — то же, что показывает строка журнала. Язык приложения сбрасываем, иначе
+    /// порядок тестов (`AppLocale.Apply` в `OnSettingsSaved`) перекрывает <see cref="CultureScope"/>.
     /// Ожидаемые значения — литералы двух культур: вычисление ожидания тем же API, что и в
     /// продакшене, не поймало бы ни неверный день, ни уход от культуры машины.
     /// </summary>
@@ -1162,6 +1165,9 @@ public sealed class MainViewModelTests : IDisposable
     public void Dates_СокращённыйДеньНедели_ПоКультуре()
     {
         var monday = new DateOnly(2026, 11, 9);
+
+        // Язык приложения не применён → `Loc.Culture` = `CultureInfo.CurrentCulture`.
+        AppLocale.Instance.Reset();
 
         using (CultureScope.Use("ru-RU"))
         {

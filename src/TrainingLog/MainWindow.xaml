@@ -7,6 +7,7 @@
         xmlns:helpers="clr-namespace:TrainingLog.Controls"
         xmlns:controls="clr-namespace:System.Windows.Controls;assembly=PresentationFramework"
         xmlns:kb="clr-namespace:System.Windows.Input;assembly=PresentationFramework"
+        xmlns:loc="clr-namespace:TrainingLog.Markup"
         d:DataContext="{d:DesignInstance Type=vm:MainViewModel}"
         mc:Ignorable="d"
         FontFamily="{DynamicResource AppFontFamily}"
@@ -28,10 +29,10 @@
 
             <ContextMenu x:Key="SettingsMenu"
                          DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
-                <MenuItem Header="Упражнения"
+                <MenuItem Header="{loc:Loc Main.Menu.Exercises}"
                           Command="{Binding OpenExercisesCommand}" />
 
-                <MenuItem Header="Планы"
+                <MenuItem Header="{loc:Loc Main.Menu.Plans}"
                           Command="{Binding OpenPlansCommand}" />
 
                 <!--
@@ -47,7 +48,7 @@
                 -->
                 <Separator Style="{StaticResource {x:Type Separator}}" />
 
-                <MenuItem Header="Параметры…"
+                <MenuItem Header="{loc:Loc Main.Menu.Settings}"
                           Command="{Binding OpenSettingsCommand}" />
             </ContextMenu>
 
@@ -66,7 +67,7 @@
               курсору.
             -->
             <ContextMenu x:Key="DayContextMenu">
-                <MenuItem Header="Редактировать"
+                <MenuItem Header="{loc:Loc Common.Edit}"
                           Command="{Binding EditDayCommand}" />
             </ContextMenu>
 
@@ -227,7 +228,7 @@
                                Grid.Column="0"
                                Background="Transparent"
                                VerticalAlignment="Center"
-                               Text="С"
+                               Text="{loc:Loc Main.Filter.From}"
                                helpers:ClickToFocus.Target="{Binding ElementName=DateFromPicker}" />
 
                     <DatePicker x:Name="DateFromPicker"
@@ -255,7 +256,7 @@
                               VerticalAlignment="Center"
                               Style="{StaticResource CheckBoxSquareRight}"
                               Tag="{Binding ActualWidth, ElementName=DaysCountBox}"
-                              Content="Показать все"
+                              Content="{loc:Loc Main.Filter.ShowAll}"
                               IsChecked="{Binding ShowAll, Mode=TwoWay}" />
 
                     <TextBlock Grid.Row="1"
@@ -263,7 +264,7 @@
                                Margin="0,8,0,0"
                                Background="Transparent"
                                VerticalAlignment="Center"
-                               Text="До"
+                               Text="{loc:Loc Main.Filter.To}"
                                helpers:ClickToFocus.Target="{Binding ElementName=DateToPicker}" />
 
                     <DatePicker x:Name="DateToPicker"
@@ -283,7 +284,7 @@
                                 Orientation="Horizontal">
                         <TextBlock Background="Transparent"
                                    VerticalAlignment="Center"
-                                   Text="Количество дней"
+                                   Text="{loc:Loc Main.Filter.DaysCount}"
                                    helpers:ClickToFocus.Target="{Binding ElementName=DaysCountBox}">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
@@ -339,11 +340,11 @@
                             VerticalAlignment="Center"
                             Style="{StaticResource GlassButtonSoft}"
                             IsDefault="True"
-                            AutomationProperties.Name="Применить"
+                            AutomationProperties.Name="{loc:Loc Common.Apply}"
                             helpers:BusyButton.IsBusy="{Binding IsBusy}"
                             Command="{Binding ApplyCommand}"
                             helpers:Hotkey.Id="Main.Apply"
-                            Content="Применить" />
+                            Content="{loc:Loc Common.Apply}" />
                 </Grid>
 
                 <!--
@@ -409,7 +410,7 @@
                     VerticalAlignment="Center"
                     Style="{StaticResource GlassButtonIconSoft}"
                     Focusable="False"
-                    ToolTip="Параметры"
+                    ToolTip="{loc:Loc Main.Menu.SettingsGear}"
                     Click="OnSettingsButtonClick"
                     helpers:Hotkey.Id="Main.SettingsMenu"
                     ContextMenu="{StaticResource SettingsMenu}">
@@ -738,7 +739,7 @@
                                                    Grid.Row="2"
                                                    HorizontalAlignment="Right"
                                                    Margin="0,2,12,0"
-                                                   Text="Вес" />
+                                                   Text="{loc:Loc Common.Weight}" />
 
                                         <ItemsControl Grid.Column="1"
                                                       Grid.Row="2"
@@ -761,7 +762,7 @@
                                                    Grid.Row="3"
                                                    HorizontalAlignment="Right"
                                                    Margin="0,2,12,0"
-                                                   Text="Повторения" />
+                                                   Text="{loc:Loc Common.Repetitions}" />
 
                                         <ItemsControl Grid.Column="1"
                                                       Grid.Row="3"
@@ -784,7 +785,7 @@
                                                    Grid.Row="4"
                                                    HorizontalAlignment="Right"
                                                    Margin="0,2,12,0"
-                                                   Text="Примечание" />
+                                                   Text="{loc:Loc Common.Note}" />
 
                                         <!--
                                           Примечание принадлежит упражнению, а не подходу, поэтому это ещё
@@ -850,7 +851,7 @@
                                                                   только без переноса, поэтому перенос
                                                                   здесь не задан (ловушка 44).
                                                                 -->
-                                                                <TextBlock Text="Показать"
+                                                                <TextBlock Text="{loc:Loc Main.Show}"
                                                                            TextAlignment="Center"
                                                                            TextTrimming="CharacterEllipsis" />
                                                             </Button>
@@ -940,7 +941,7 @@
                            Margin="16,0,42,0"
                            HorizontalAlignment="Center"
                            VerticalAlignment="Center"
-                           Text="Добавить день" />
+                           Text="{loc:Loc Main.AddDay}" />
             </Grid>
         </Button>
 

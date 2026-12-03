@@ -252,8 +252,8 @@ public partial class MainWindow : Window
     {
         var restart = MessageBox.Show(
             this,
-            "Место базы данных изменено. Подключение к новой базе произойдёт после перезапуска. Перезапустить сейчас?",
-            "Параметры",
+            Loc.T("Restart.Prompt"),
+            Loc.T("Settings.Title"),
             MessageBoxButton.YesNo,
             MessageBoxImage.Question);
 
@@ -266,7 +266,7 @@ public partial class MainWindow : Window
 
         if (string.IsNullOrWhiteSpace(path))
         {
-            ShowRestartFailure("не определён путь к запущенному файлу приложения");
+            ShowRestartFailure(Loc.T("Restart.NoPath"));
 
             return;
         }
@@ -275,7 +275,7 @@ public partial class MainWindow : Window
         {
             if (Process.Start(path) is null)
             {
-                ShowRestartFailure("процесс не запустился");
+                ShowRestartFailure(Loc.T("Restart.ProcessFailed"));
             }
             else
             {
@@ -292,8 +292,8 @@ public partial class MainWindow : Window
     private void ShowRestartFailure(string reason) =>
         MessageBox.Show(
             this,
-            $"Не удалось закрыть приложение и запустить заново ({reason}). Работа продолжается со старой базой, к новой подключение произойдёт при следующем запуске.",
-            "Параметры",
+            Loc.T("Restart.Failed", reason),
+            Loc.T("Settings.Title"),
             MessageBoxButton.OK,
             MessageBoxImage.Warning);
 

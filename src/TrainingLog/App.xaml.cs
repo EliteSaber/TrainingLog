@@ -26,6 +26,9 @@ public partial class App : Application
         _services = BuildServices(settingsStore, settings);
         ApplyMigrations();
 
+        // Локализация до показа окон: первое окно сразу на выбранном языке.
+        AppLocale.Instance.Apply(settings.Language);
+
         // Токены шрифта до показа окон: иначе первое окно рисовалось бы умолчанием из Fonts.xaml,
         // и выбор в параметрах «опаздывал» на первоотрисовку.
         AppFonts.Apply(settings.FontFamily, settings.FontSizePercent);

@@ -1,6 +1,7 @@
 <UserControl x:Class="TrainingLog.Controls.TitleBar"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="clr-namespace:TrainingLog.Markup"
              xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
              xmlns:helpers="clr-namespace:TrainingLog.Controls"
              Focusable="False">
@@ -118,10 +119,10 @@
                 <Button.Style>
                     <Style TargetType="Button" BasedOn="{StaticResource CaptionButton}">
                         <!-- Подсказка только стилевым сеттером: локальное значение перекрыло бы триггер. -->
-                        <Setter Property="ToolTip" Value="Закрепить" />
+                        <Setter Property="ToolTip" Value="{loc:Loc TitleBar.Pin}" />
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding Topmost, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
-                                <Setter Property="ToolTip" Value="Открепить" />
+                                <Setter Property="ToolTip" Value="{loc:Loc TitleBar.Unpin}" />
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>
@@ -170,7 +171,7 @@
             </Button>
 
             <Button Click="OnMinimizeClick"
-                    ToolTip="Свернуть"
+                    ToolTip="{loc:Loc TitleBar.Minimize}"
                     Style="{StaticResource CaptionButton}"
                     shell:WindowChrome.IsHitTestVisibleInChrome="True">
                 <Path Width="12"
@@ -193,10 +194,10 @@
                           Подсказка локальным значением не ставится: локальное значение сильнее
                           стилевого триггера, и «Восстановить» на развёрнутом окно не появилось бы.
                         -->
-                        <Setter Property="ToolTip" Value="Развернуть" />
+                        <Setter Property="ToolTip" Value="{loc:Loc TitleBar.Maximize}" />
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType=Window}}" Value="Maximized">
-                                <Setter Property="ToolTip" Value="Восстановить" />
+                                <Setter Property="ToolTip" Value="{loc:Loc TitleBar.Restore}" />
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>
@@ -239,7 +240,7 @@
             </Button>
 
             <Button Click="OnCloseClick"
-                    ToolTip="Закрыть"
+                    ToolTip="{loc:Loc Common.Close}"
                     Style="{StaticResource CaptionCloseButton}"
                     shell:WindowChrome.IsHitTestVisibleInChrome="True">
                 <Path Width="12"

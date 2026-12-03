@@ -54,8 +54,8 @@ public static class ExerciseFileReader
 
         if (HasPrefix(bytes, [0xFF, 0xFE]) || HasPrefix(bytes, [0xFE, 0xFF]))
         {
-            throw new NotSupportedException(
-                "Файл записан в UTF-16. Сохраните его в UTF-8 или windows-1251.");
+            throw new UnsupportedEncodingException(
+                "File is encoded as UTF-16. Save it as UTF-8 or windows-1251.");
         }
 
         try

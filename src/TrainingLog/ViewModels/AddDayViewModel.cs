@@ -8,6 +8,7 @@ using TrainingLog.Core;
 using TrainingLog.Core.Models;
 using TrainingLog.Core.Repositories;
 using TrainingLog.Core.Settings;
+using TrainingLog.Services;
 
 namespace TrainingLog.ViewModels;
 
@@ -24,7 +25,7 @@ namespace TrainingLog.ViewModels;
 /// «Сохранить и закрыть» — то же плюс закрытие. Одна кнопка на оба случая означала бы, что
 /// сохранить без закрытия нельзя, а при наборе дня это обычное дело.
 /// </remarks>
-public sealed partial class AddDayViewModel : ObservableObject
+public sealed partial class AddDayViewModel : LocalizedViewModel
 {
     private readonly ITrainingSessionRepository _sessionRepository;
     private readonly ITrainingPlanRepository _planRepository;
@@ -304,7 +305,7 @@ public sealed partial class AddDayViewModel : ObservableObject
     /// </remarks>
     public string PulledFromDateText =>
         _pulledFromDate is { } date
-            ? $"(на основе {Dates.Format(date)} [{Dates.Weekday(date)}])"
+            ? Loc.T("Day.PulledFrom", Dates.Format(date), Dates.Weekday(date))
             : string.Empty;
 
     /// <summary>
@@ -355,7 +356,7 @@ public sealed partial class AddDayViewModel : ObservableObject
                 return HasPulledFromHint ? PulledFromDateText : string.Empty;
             }
 
-            return HasPulledFromHint ? $"Не сохранено {PulledFromDateText}" : "Не сохранено";
+            return HasPulledFromHint ? Loc.T("Day.UnsavedWithSource", PulledFromDateText) : Loc.T("Day.Unsaved");
         }
     }
 
@@ -391,7 +392,7 @@ public sealed partial class AddDayViewModel : ObservableObject
     public bool HasCurrent => Current is not null;
 
     /// <summary>Заголовок окна: на добавление или на правку — по тому, есть ли запись за дату.</summary>
-    public string Title => _existing is null ? "Добавить день" : "Правка дня";
+    public string Title => _existing is null ? Loc.T("Day.TitleAdd") : Loc.T("Day.TitleEdit");
 
     /// <summary>
     /// Дата изменилась — читаем запись за неё. Тот же день перечитывать незачем: иначе собственное
@@ -499,7 +500,7 @@ public sealed partial class AddDayViewModel : ObservableObject
 
         Status = existing is null || plan is not null
             ? string.Empty
-            : "План этой записи удалён из справочника: выберите план, чтобы записать день заново.";
+            : Loc.T("Day.PlanRemoved");
 
         // Сеттер на время присваивания подавлен: его перестройка и подтягивание обогнали бы
         // перестройку ниже и были бы ею стёрты (см. _isLoadingDate).
@@ -1462,11 +1463,11 @@ public sealed partial class AddDayViewModel : ObservableObject
                 return true;
 
             case AddTrainingSessionOutcome.DateTaken:
-                Status = "За эту дату уже есть запись. Выберите другую дату.";
+                Status = Loc.T("Day.DateTaken");
                 return false;
 
             default:
-                Status = "Не выбрано название плана.";
+                Status = Loc.T("Day.NoPlan");
                 return false;
         }
     }
@@ -1481,11 +1482,11 @@ public sealed partial class AddDayViewModel : ObservableObject
                 return true;
 
             case UpdateTrainingSessionOutcome.DateTaken:
-                Status = "За эту дату уже есть запись. Выберите другую дату.";
+                Status = Loc.T("Day.DateTaken");
                 return false;
 
             default:
-                Status = "Запись за эту дату удалили, пока окно было открыто. Сохраните её заново.";
+                Status = Loc.T("Day.RecordDeleted");
                 return false;
         }
     }

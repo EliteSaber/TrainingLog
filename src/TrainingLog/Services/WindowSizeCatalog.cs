@@ -7,7 +7,7 @@ namespace TrainingLog.Services;
 /// Одно окно приложения в каталоге размеров: как его звать и каким оно открывается.
 /// </summary>
 /// <param name="Id">Ключ в файле настроек. Не типизированный: файл читают руками.</param>
-/// <param name="Title">Подпись окна в списке параметров.</param>
+/// <param name="TitleKey">Ключ локализации подписи окна в списке параметров.</param>
 /// <param name="WindowType">Тип окна: по нему размер достаётся и самому окну, и всем открытым.</param>
 /// <param name="Width">Ширина окна по умолчанию.</param>
 /// <param name="Height">
@@ -17,12 +17,16 @@ namespace TrainingLog.Services;
 /// <param name="MinHeight">Минимальная высота окна.</param>
 public sealed record WindowSizeEntry(
     string Id,
-    string Title,
+    string TitleKey,
     Type WindowType,
     int Width,
     int? Height,
     int MinWidth,
-    int MinHeight);
+    int MinHeight)
+{
+    /// <summary>Подпись окна на текущем языке.</summary>
+    public string Title => Loc.T(TitleKey);
+}
 
 /// <summary>
 /// Каталог окон приложения: их нынешние размеры и минимальные.
@@ -63,14 +67,14 @@ public static class WindowSizeCatalog
     /// <summary>Все окна приложения в порядке показа в параметрах.</summary>
     public static IReadOnlyList<WindowSizeEntry> Entries { get; } =
     [
-        new(Main, "Журнал тренировок", typeof(MainWindow), 900, 560, 640, 360),
-        new(Settings, "Параметры", typeof(SettingsWindow), 520, 560, 420, 420),
-        new(Exercises, "Упражнения", typeof(ExercisesWindow), 520, 560, 420, 360),
-        new(Plans, "Планы", typeof(PlansWindow), 520, 560, 420, 360),
-        new(AddDay, "День тренировки", typeof(AddDayWindow), 760, 480, 620, 360),
-        new(EditPlan, "План тренировки", typeof(EditPlanWindow), 620, 560, 520, 320),
-        new(EditExercise, "Правка упражнения", typeof(EditExerciseWindow), 380, null, 320, 0),
-        new(ImportExercises, "Импорт упражнений", typeof(ImportExercisesWindow), 560, 520, 460, 360),
+        new(Main, "Window.Main", typeof(MainWindow), 900, 560, 640, 360),
+        new(Settings, "Window.Settings", typeof(SettingsWindow), 520, 560, 420, 420),
+        new(Exercises, "Window.Exercises", typeof(ExercisesWindow), 520, 560, 420, 360),
+        new(Plans, "Window.Plans", typeof(PlansWindow), 520, 560, 420, 360),
+        new(AddDay, "Window.Day", typeof(AddDayWindow), 760, 480, 620, 360),
+        new(EditPlan, "Window.EditPlan", typeof(EditPlanWindow), 620, 560, 520, 320),
+        new(EditExercise, "Window.EditExercise", typeof(EditExerciseWindow), 380, null, 320, 0),
+        new(ImportExercises, "Window.Import", typeof(ImportExercisesWindow), 560, 520, 460, 360),
     ];
 
     /// <summary>Окно по его ключу в файле настроек.</summary>

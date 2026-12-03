@@ -1,64 +1,56 @@
 using System.Globalization;
+using TrainingLog.Core.Settings;
+using TrainingLog.Services;
 
 namespace TrainingLog.ViewModels;
 
-/// <summary>Дата в виде, в котором она показывается в приложении: «08 октября 2026».</summary>
+/// <summary>Дата в виде, в котором она показывается в приложении: «08 октября 2026» / «08 October 2026».</summary>
 /// <remarks>
 /// Собирается вручную, а не через <c>ToString</c> с шаблоном: по culture получается «8 октября
 /// 2026 г.» — день без ведущего нуля, год сокращённым и с точкой, — и это ровно тот вид, который
-/// здесь не нужен. Свой формат означает ещё и независимость от локали: <c>GetMonthName</c> на
-/// немецкой машине вернул бы «Oktober», а месяцы здесь свои.
-///
-/// Одно место на все применения — у строки журнала, у даты источника в окне дня и у сокращения
-/// дня недели: независимые форматы разъехались бы.
-///
-/// Имя класса не <c>DateText</c>: так называется свойство у строки журнала, и внутри своего же
-/// класса имя члена перебивает имя типа — вызов <c>DateText.Format</c> собрался бы в
-/// <c>string.Format</c> и упал бы на подписи.
+/// здесь не нужен. Свой формат означает независимость от локали <b>машины</b>: <c>GetMonthName</c>
+/// на немецкой машине вернул бы «Oktober». Язык берётся у приложения (<see cref="Loc.Language"/>),
+/// а не у культуры ОС; две таблицы месяцев. Одно место на все применения. Класс назван <c>Dates</c>,
+/// а не <c>DateText</c>. Числовой <c>dd.MM.yyyy</c> (<c>ShortDate</c>) отдельно и не локализуется.
 /// </remarks>
 public static class Dates
 {
-    /// <summary>
-    /// Месяцы в родительном падеже и с маленькой буквы: «8 октября», «1 января».
-    /// </summary>
-    /// <remarks>
-    /// Именительный дал бы «8 Октябрь». Формы родительного у месяцев свои, и «мая», «июня»,
-    /// «июля» по аналогии не выводятся, поэтому список выписан целиком и проверяется на всех
-    /// двенадцати.
-    ///
-    /// Индексируется <c>date.Month - 1</c>: <see cref="DateOnly.Month"/> нумеруется с единицы, а
-    /// массив — с нуля.
-    /// </remarks>
-    private static readonly string[] MonthNames =
+    /// <summary>Месяцы в родительном падеже и с маленькой буквы: «8 октября». Индекс <c>Month-1</c>.</summary>
+    private static readonly string[] RussianMonthNames =
     [
-        "января",
-        "февраля",
-        "марта",
-        "апреля",
-        "мая",
-        "июня",
-        "июля",
-        "августа",
-        "сентября",
-        "октября",
-        "ноября",
-        "декабря",
+        "января", "февраля", "марта", "апреля", "мая", "июня",
+        "июля", "августа", "сентября", "октября", "ноября", "декабря",
     ];
 
-    /// <summary>Дата в виде приложения: «08 октября 2026».</summary>
-    /// <param name="date">Дата.</param>
-    public static string Format(DateOnly date) =>
-        $"{date.Day:00} {MonthNames[date.Month - 1]} {date.Year}";
+    /// <summary>Месяцы по-английски. Индекс <c>Month-1</c>.</summary>
+    private static readonly string[] EnglishMonthNames =
+    [
+        "January", "February", "March", "April", "May", "June",
+        "July", "August", "September", "October", "November", "December",
+    ];
 
-    /// <summary>Сокращённое название дня недели по текущей культуре: «чт».</summary>
+    /// <summary>Дата в виде приложения: «08 октября 2026» / «08 October 2026».</summary>
+    /// <param name="date">Дата.</param>
+    public static string Format(DateOnly date) => Format(date, Loc.Language);
+
+    /// <summary>Дата в виде приложения для явного языка.</summary>
+    public static string Format(DateOnly date, string language)
+    {
+        var months = LanguageRules.Normalize(language) == LanguageRules.English
+            ? EnglishMonthNames
+            : RussianMonthNames;
+
+        return $"{date.Day:00} {months[date.Month - 1]} {date.Year}";
+    }
+
+    /// <summary>Сокращённое название дня недели: «чт» / «Thu».</summary>
     /// <remarks>
-    /// Через <see cref="DateTimeFormatInfo.GetAbbreviatedDayName(DayOfWeek)"/>, а не через
-    /// <c>DayOfWeek.ToString("ddd", …)</c>: у перечисления параметр культуры не учитывается, и
-    /// такое написание устарело — название всегда выходило бы английским. Месяцы в
-    /// <see cref="Format"/> свои, а день недели — на языке пользователя: его сокращение
-    /// читается на любом языке.
+    /// Через <see cref="DateTimeFormatInfo.GetAbbreviatedDayName(DayOfWeek)"/>, а не
+    /// <c>DayOfWeek.ToString("ddd", …)</c>. Культура — <see cref="Loc.Culture"/>: язык приложения
+    /// (`AppLocale.Apply`), иначе машинная <see cref="CultureInfo.CurrentCulture"/>. `(пн)`/`[пн]`,
+    /// `(Mon)`/`[Mon]`; числовой `dd.MM.yyyy`, числа и поле даты `DatePicker` — машинная культура.
     /// </remarks>
     /// <param name="date">Дата.</param>
     public static string Weekday(DateOnly date) =>
-        CultureInfo.CurrentCulture.DateTimeFormat.GetAbbreviatedDayName(date.DayOfWeek);
+        Loc.Culture.DateTimeFormat.GetAbbreviatedDayName(date.DayOfWeek);
 }

@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:loc="clr-namespace:TrainingLog.Markup"
                     xmlns:helpers="clr-namespace:TrainingLog.Controls"
                     xmlns:primitives="clr-namespace:System.Windows.Controls.Primitives;assembly=PresentationFramework">
     <!--
@@ -258,7 +259,7 @@
                                 VerticalAlignment="Center"
                                 Style="{StaticResource DatePickerClearButton}"
                                 Command="{Binding Path=(helpers:DatePickerClear.Command), RelativeSource={RelativeSource TemplatedParent}}"
-                                ToolTip="Очистить дату">
+                                ToolTip="{loc:Loc Common.ClearDate}">
                             <!-- Глиф нарисован путём, как у очистки поиска: на 9 px глиф шрифта мельче линии. -->
                             <Path Width="9"
                                   Height="9"
@@ -274,7 +275,7 @@
                                 Margin="4,0,0,0"
                                 VerticalAlignment="Center"
                                 Style="{StaticResource DatePickerButton}"
-                                ToolTip="Выбрать дату">
+                                ToolTip="{loc:Loc Common.PickDate}">
                             <!--
                               Глиф календаря нарисован, а не взят из файла: готовой иконки в
                               проекте нет, а иконки приложения рисуются путями. Цвет — Foreground

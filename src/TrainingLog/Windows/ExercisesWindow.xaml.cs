@@ -67,8 +67,8 @@ public partial class ExercisesWindow : Window
 
         var answer = MessageBox.Show(
             this,
-            $"Удалить упражнение «{exercise.Name}» из справочника?",
-            "Удаление упражнения",
+            Loc.T("Delete.Exercise", exercise.Name),
+            Loc.T("Delete.ExerciseTitle"),
             MessageBoxButton.YesNo,
             MessageBoxImage.Warning,
             MessageBoxResult.No);
@@ -143,9 +143,9 @@ public partial class ExercisesWindow : Window
 
         var dialog = new SaveFileDialog
         {
-            Title = "Файл со списком упражнений",
-            Filter = "Текстовые файлы (*.txt)|*.txt",
-            FileName = ExerciseFileWriter.DefaultFileName,
+            Title = Loc.T("Dialog.ExportTitle"),
+            Filter = Loc.T("Dialog.TxtFilter"),
+            FileName = Loc.T("Export.DefaultFileName"),
             DefaultExt = "txt",
             AddExtension = true,
         };
@@ -160,9 +160,9 @@ public partial class ExercisesWindow : Window
         MessageBox.Show(
             this,
             viewModel.ExportSucceeded
-                ? $"Выгружено упражнений: {viewModel.Count}.\n\nФайл: {dialog.FileName}"
-                : $"Не удалось записать файл «{dialog.FileName}». Нет прав на запись или папка недоступна.",
-            viewModel.ExportSucceeded ? "Выгрузка упражнений" : "Ошибка выгрузки",
+                ? Loc.T("Export.Succeeded", viewModel.Count, dialog.FileName)
+                : Loc.T("Export.WriteFailed", dialog.FileName),
+            viewModel.ExportSucceeded ? Loc.T("Export.Title") : Loc.T("Export.ErrorTitle"),
             MessageBoxButton.OK,
             viewModel.ExportSucceeded ? MessageBoxImage.Information : MessageBoxImage.Warning);
     }

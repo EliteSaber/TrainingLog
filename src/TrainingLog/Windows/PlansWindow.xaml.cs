@@ -115,8 +115,8 @@ public partial class PlansWindow : Window
 
         var answer = MessageBox.Show(
             this,
-            $"Удалить план «{plan.Name}»?",
-            "Удаление плана",
+            Loc.T("Delete.Plan", plan.Name),
+            Loc.T("Delete.PlanTitle"),
             MessageBoxButton.YesNo,
             MessageBoxImage.Warning,
             MessageBoxResult.No);

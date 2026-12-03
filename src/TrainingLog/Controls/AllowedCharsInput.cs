@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using TrainingLog.Services;
 
 namespace TrainingLog.Controls;
 
@@ -172,8 +173,8 @@ public static class AllowedCharsInput
     /// </remarks>
     public static string RejectionMessage(AllowedChars allowed) => allowed switch
     {
-        AllowedChars.Digits => "В поле допустимы только цифры.",
-        AllowedChars.DigitsWithSeparators => "В поле допустимы только цифры, точка и запятая.",
+        AllowedChars.Digits => Loc.T("AllowedChars.Digits"),
+        AllowedChars.DigitsWithSeparators => Loc.T("AllowedChars.DigitsWithSeparators"),
         _ => string.Empty,
     };
 

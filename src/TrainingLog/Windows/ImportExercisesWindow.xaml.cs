@@ -63,8 +63,8 @@ public partial class ImportExercisesWindow : Window
     {
         var dialog = new OpenFileDialog
         {
-            Title = "Файл со списком упражнений",
-            Filter = "Текстовые файлы (*.txt)|*.txt|Все файлы (*.*)|*.*",
+            Title = Loc.T("Dialog.ImportTitle"),
+            Filter = Loc.T("Dialog.TxtFilterAll"),
             CheckFileExists = true,
         };
 
@@ -92,7 +92,7 @@ public partial class ImportExercisesWindow : Window
 
         if (paths is not { Length: > 0 } || !File.Exists(paths[0]))
         {
-            _viewModel.ShowRefusal("В окно можно перетащить только файл со списком упражнений.");
+            _viewModel.ShowRefusal(Loc.T("Import.DropOnlyFile"));
             return;
         }
 
@@ -122,7 +122,7 @@ public partial class ImportExercisesWindow : Window
             this,
             "Все упражнения справочника будут удалены, а вместо них запишутся показанные в списке. "
                 + "Из планов удалённые упражнения тоже исчезнут, а в журнале тренировок останутся только названия. Продолжить?",
-            "Очистка справочника",
+            Loc.T("Import.ClearTitle"),
             MessageBoxButton.YesNo,
             MessageBoxImage.Warning,
             MessageBoxResult.No);

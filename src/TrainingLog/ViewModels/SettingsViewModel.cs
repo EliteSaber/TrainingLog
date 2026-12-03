@@ -13,7 +13,7 @@ namespace TrainingLog.ViewModels;
 /// приложения. Диалоги выбора адресов адресуются окном, а не моделью — по тем же причинам,
 /// по которым здесь нет <c>MessageBox</c>.
 /// </remarks>
-public sealed partial class SettingsViewModel : ObservableObject
+public sealed partial class SettingsViewModel : LocalizedViewModel
 {
     private readonly AppSettingsStore _store;
 
@@ -22,6 +22,9 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     // Поле под SelectedTheme: свойство тоже написано вручную, см. комментарий у него.
     private ThemeOption _selectedTheme;
+
+    // Поле под SelectedLanguage.
+    private LanguageOption _selectedLanguage;
 
     // Поле под SelectedNotesExpansion: свойство тоже написано вручную, см. комментарий у него.
     private NotesExpansionOption _selectedNotesExpansion;
@@ -89,6 +92,13 @@ public sealed partial class SettingsViewModel : ObservableObject
         _selectedPreviousValuesSource =
             PreviousValuesSourceOptions.FirstOrDefault(option => option.Value == previousValuesSource)
             ?? PreviousValuesSourceOptions.First(option => option.Value == PreviousValuesSourceRules.Default);
+
+        // Язык интерфейса: из файла, срез для отката, список подписей на самих языках.
+        var language = LanguageRules.Normalize(settings.Language);
+
+        LanguageOptions = BuildLanguageOptions();
+        _selectedLanguage = LanguageOptions.First(option => option.Value == language);
+        SavedLanguage = language;
 
         HotkeyGroups = BuildHotkeyGroups(settings.Hotkeys);
 
@@ -172,7 +182,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// </remarks>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasFontSearchPlaceholder))]
-    private string _fontSearchPlaceholder = "Поиск по имени шрифта";
+    private string _fontSearchPlaceholder = Loc.T("Settings.FontSearchPlaceholder");
 
     /// <summary>Поле поиска шрифта пусто: показать подсказку.</summary>
     /// <remarks>
@@ -260,7 +270,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// Строятся один раз в конструкторе: список из трёх пунктов не меняется, а пересобирать его
     /// при каждом показе вкладки незачем.
     /// </remarks>
-    public IReadOnlyList<ThemeOption> ThemeOptions { get; }
+    public IReadOnlyList<ThemeOption> ThemeOptions { get; private set; }
 
     /// <summary>Выбранная тема оформления.</summary>
     /// <remarks>
@@ -291,7 +301,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// Строятся один раз в конструкторе: список из пяти пунктов не меняется, а пересобирать его
     /// при каждом показе вкладки незачем.
     /// </remarks>
-    public IReadOnlyList<NotesExpansionOption> NotesExpansionOptions { get; }
+    public IReadOnlyList<NotesExpansionOption> NotesExpansionOptions { get; private set; }
 
     /// <summary>Как показывать примечание в окне дня при смене упражнения.</summary>
     /// <remarks>
@@ -316,7 +326,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// Строятся один раз в конструкторе: список из двух пунктов не меняется, а пересобирать его
     /// при каждом показе вкладки незачем.
     /// </remarks>
-    public IReadOnlyList<PreviousValuesSourceOption> PreviousValuesSourceOptions { get; }
+    public IReadOnlyList<PreviousValuesSourceOption> PreviousValuesSourceOptions { get; private set; }
 
     /// <summary>Откуда окно дня подтягивает значения прошлого раза.</summary>
     /// <remarks>
@@ -336,6 +346,26 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
     }
 
+    /// <summary>Пункты выбора языка: значение и подпись на самом языке.</summary>
+    public IReadOnlyList<LanguageOption> LanguageOptions { get; private set; }
+
+    /// <summary>Выбранный язык интерфейса.</summary>
+    /// <remarks>Свойство написано вручную: ComboBox присылает null, null не означает «языка нет».</remarks>
+    public LanguageOption SelectedLanguage
+    {
+        get => _selectedLanguage;
+        set
+        {
+            if (value is not null && SetProperty(ref _selectedLanguage, value))
+            {
+                AppLocale.Instance.Apply(value.Value);
+            }
+        }
+    }
+
+    /// <summary>Язык, записанный в файл на момент открытия окна (для отката).</summary>
+    public string SavedLanguage { get; }
+
     /// <summary>Подсказка об отказе по вводу.</summary>
     public HintState Hint { get; } = new();
 
@@ -344,14 +374,14 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// Групповая структура нужна расчётам (конфликт и назначаемый словарь обходят её); списку
     /// вкладки она не подходит — см. <see cref="HotkeyListing"/>.
     /// </remarks>
-    public IReadOnlyList<HotkeyGroupViewModel> HotkeyGroups { get; }
+    public IReadOnlyList<HotkeyGroupViewModel> HotkeyGroups { get; private set; }
 
     /// <summary>Кнопки-переходы по окнам: «Все окна» и по одной на каждое окно каталога.</summary>
     /// <remarks>
     /// Кнопки перечисляют окна, а не группы: пользователь знает окно, а группу видит только
     /// заголовком. Порядок кнопок — порядок каталога.
     /// </remarks>
-    public IReadOnlyList<HotkeyChipViewModel> HotkeyChips { get; }
+    public IReadOnlyList<HotkeyChipViewModel> HotkeyChips { get; private set; }
 
     /// <summary>Выбранная кнопка-переход: перечень показывает назначения этого окна.</summary>
     [ObservableProperty]
@@ -500,11 +530,12 @@ public sealed partial class SettingsViewModel : ObservableObject
                 Theme = SelectedTheme.Value,
                 NotesExpansion = SelectedNotesExpansion.Value,
                 PreviousValuesSource = SelectedPreviousValuesSource.Value,
+                Language = SelectedLanguage.Value,
                 Hotkeys = AssignedHotkeys(),
                 WindowSizes = sizes,
             }))
         {
-            Status = "Не удалось записать файл настроек. Программа стоит в папке без права записи?";
+            Status = Loc.T("Settings.SaveFailed");
 
             return;
         }
@@ -698,7 +729,7 @@ public sealed partial class SettingsViewModel : ObservableObject
                         // включённом поиске или выбранном окне источник может быть не на экране —
                         // без имени окна объяснение было бы половиной ответа.
                         HotkeyConflict =
-                            $"Комбинация «{gesture}» уже назначена действию «{other.Name}» в окне «{group.WindowName}».";
+                            Loc.T("Settings.HotkeyConflict", gesture, other.Name, group.WindowName);
 
                         return;
                     }
@@ -769,9 +800,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// </remarks>
     private static IReadOnlyList<ThemeOption> BuildThemeOptions() =>
     [
-        new ThemeOption(ThemeRules.Light, "Светлая"),
-        new ThemeOption(ThemeRules.Dark, "Тёмная"),
-        new ThemeOption(ThemeRules.System, "Системная"),
+        new ThemeOption(ThemeRules.Light, Loc.T("Theme.Light")),
+        new ThemeOption(ThemeRules.Dark, Loc.T("Theme.Dark")),
+        new ThemeOption(ThemeRules.System, Loc.T("Theme.System")),
     ];
 
     /// <summary>Пункты выбора поведения примечания: подписи на русском, значения канонические.</summary>
@@ -781,22 +812,22 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// </remarks>
     private static IReadOnlyList<NotesExpansionOption> BuildNotesExpansionOptions() =>
     [
-        new NotesExpansionOption(NotesExpansionRules.Collapsed, "Свернуто"),
-        new NotesExpansionOption(NotesExpansionRules.WhenFilled, "Раскрыто, если заполнено"),
-        new NotesExpansionOption(NotesExpansionRules.WhenHint, "Раскрыто, если есть подсказка"),
+        new NotesExpansionOption(NotesExpansionRules.Collapsed, Loc.T("NotesExpansion.Collapsed")),
+        new NotesExpansionOption(NotesExpansionRules.WhenFilled, Loc.T("NotesExpansion.WhenFilled")),
+        new NotesExpansionOption(NotesExpansionRules.WhenHint, Loc.T("NotesExpansion.WhenHint")),
         new NotesExpansionOption(
             NotesExpansionRules.WhenFilledOrHint,
-            "Раскрыто, если заполнено или есть подсказка"),
-        new NotesExpansionOption(NotesExpansionRules.Expanded, "Всегда раскрыто"),
+            Loc.T("NotesExpansion.WhenFilledOrHint")),
+        new NotesExpansionOption(NotesExpansionRules.Expanded, Loc.T("NotesExpansion.Expanded")),
     ];
 
     /// <summary>Пункты выбора источника подтягивания значений: подписи на русском, значения канонические.</summary>
     private static IReadOnlyList<PreviousValuesSourceOption> BuildPreviousValuesSourceOptions() =>
     [
-        new PreviousValuesSourceOption(PreviousValuesSourceRules.SamePlan, "Только из такого же плана"),
+        new PreviousValuesSourceOption(PreviousValuesSourceRules.SamePlan, Loc.T("PreviousValuesSource.SamePlan")),
         new PreviousValuesSourceOption(
             PreviousValuesSourceRules.AnyPlan,
-            "Из любого плана для одинаковых упражнений"),
+            Loc.T("PreviousValuesSource.AnyPlan")),
     ];
 
     /// <summary>Имя из файла: непустое — как есть, пустое — гарнитура по умолчанию.</summary>
@@ -824,7 +855,7 @@ public sealed partial class SettingsViewModel : ObservableObject
                         : action.DefaultGesture ?? string.Empty));
             }
 
-            groups.Add(new HotkeyGroupViewModel(catalogGroup.WindowName, catalogGroup.ShortName, rows));
+            groups.Add(new HotkeyGroupViewModel(catalogGroup.WindowNameKey, catalogGroup.ShortNameKey, rows));
         }
 
         return groups;
@@ -837,7 +868,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// </remarks>
     private static List<HotkeyChipViewModel> BuildHotkeyChips(IReadOnlyList<HotkeyGroupViewModel> groups)
     {
-        List<HotkeyChipViewModel> chips = [new HotkeyChipViewModel("Все окна", null)];
+        List<HotkeyChipViewModel> chips = [new HotkeyChipViewModel(Loc.T("Hotkey.AllWindows"), null)];
 
         foreach (var group in groups)
         {
@@ -846,7 +877,58 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         return chips;
     }
+
+    /// <summary>Пункты выбора языка.</summary>
+    private static IReadOnlyList<LanguageOption> BuildLanguageOptions() =>
+    [
+        new LanguageOption(LanguageRules.Russian, Loc.T("Language.Russian")),
+        new LanguageOption(LanguageRules.English, Loc.T("Language.English")),
+    ];
+
+    /// <inheritdoc />
+    protected override void OnLocalized()
+    {
+        // Перестроить локализованные подписи, сохранив выбор; порядок как при открытии.
+        var theme = _selectedTheme.Value;
+        ThemeOptions = BuildThemeOptions();
+        _selectedTheme = ThemeOptions.FirstOrDefault(option => option.Value == theme) ?? ThemeOptions[0];
+
+        var notes = _selectedNotesExpansion.Value;
+        NotesExpansionOptions = BuildNotesExpansionOptions();
+        _selectedNotesExpansion = NotesExpansionOptions.FirstOrDefault(option => option.Value == notes) ?? NotesExpansionOptions[0];
+
+        var previous = _selectedPreviousValuesSource.Value;
+        PreviousValuesSourceOptions = BuildPreviousValuesSourceOptions();
+        _selectedPreviousValuesSource =
+            PreviousValuesSourceOptions.FirstOrDefault(option => option.Value == previous) ?? PreviousValuesSourceOptions[0];
+
+        var language = _selectedLanguage.Value;
+        LanguageOptions = BuildLanguageOptions();
+        _selectedLanguage = LanguageOptions.FirstOrDefault(option => option.Value == language) ?? LanguageOptions[0];
+
+        FontSearchPlaceholder = Loc.T("Settings.FontSearchPlaceholder");
+
+        // Кнопки-переходы и перечень клавиш — на языке приложения.
+        var chipWindow = SelectedChip?.Group?.WindowNameKey;
+        var chipAll = SelectedChip is { Group: null };
+        HotkeyChips = BuildHotkeyChips(HotkeyGroups);
+        SelectedChip = HotkeyChips.FirstOrDefault(chip => chipAll && chip.Group is null
+            || chip.Group is { } g && g.WindowNameKey == chipWindow)
+            ?? HotkeyChips[0];
+
+        RecalculateHotkeyStatus();
+        RebuildHotkeyListing();
+
+        RecalculateSizeStatus();
+        OnPropertyChanged(nameof(SelectedTheme));
+        OnPropertyChanged(nameof(SelectedNotesExpansion));
+        OnPropertyChanged(nameof(SelectedPreviousValuesSource));
+        OnPropertyChanged(nameof(SelectedLanguage));
+    }
 }
+
+/// <summary>Пункт выбора языка: каноническое значение и подпись на самом языке.</summary>
+public sealed record LanguageOption(string Value, string Display);
 
 /// <summary>Пункт выбора темы: каноническое значение и подпись для окна.</summary>
 /// <remarks>
@@ -871,14 +953,17 @@ public sealed record PreviousValuesSourceOption(string Value, string Display);
 
 /// <summary>Группа вкладки горячих клавиш: назначения одного окна.</summary>
 public sealed class HotkeyGroupViewModel(
-    string windowName,
-    string shortName,
+    string windowNameKey,
+    string shortNameKey,
     IReadOnlyList<HotkeyRowViewModel> rows)
+    : LocalizedViewModel
 {
-    public string WindowName { get; } = windowName;
+    public string WindowNameKey { get; } = windowNameKey;
+
+    public string WindowName => Loc.T(WindowNameKey);
 
     /// <summary>Короткое имя окна — подпись кнопки-перехода.</summary>
-    public string ShortName { get; } = shortName;
+    public string ShortName => Loc.T(shortNameKey);
 
     public IReadOnlyList<HotkeyRowViewModel> Rows { get; } = rows;
 
@@ -888,7 +973,7 @@ public sealed class HotkeyGroupViewModel(
     /// <see cref="VisibleSync"/>, и новый заголовок каждый раз считался бы ушедшим элементом —
     /// контейнер заголовка пересоздавался бы направо.
     /// </remarks>
-    public HotkeySectionViewModel Section { get; } = new(windowName);
+    public HotkeySectionViewModel Section { get; } = new(windowNameKey);
 }
 
 /// <summary>Кнопка-переход к окну вкладки горячих клавиш.</summary>
@@ -896,7 +981,7 @@ public sealed class HotkeyGroupViewModel(
 /// Отдельный тип, а не строка: у кнопки есть признак «выбрана», и он должен уметь измениться
 /// сам — иначе разметка и модель держали бы одно и то же дважды.
 /// </remarks>
-public sealed partial class HotkeyChipViewModel : ObservableObject
+public sealed partial class HotkeyChipViewModel : LocalizedViewModel
 {
     /// <param name="label">Подпись кнопки.</param>
     /// <param name="group">Окно, к которому кнопка ведёт; null — «Все окна».</param>
@@ -907,7 +992,7 @@ public sealed partial class HotkeyChipViewModel : ObservableObject
 
         // Подсказка называет окно полным именем: короткая подпись кнопки («Журнал») не говорит,
         // что это именно «Главное окно «Журнал тренировок»».
-        Tooltip = group is null ? "Показать назначения всех окон" : group.WindowName;
+        Tooltip = group is null ? Loc.T("Hotkey.AllWindowsTip") : group.WindowName;
     }
 
     /// <summary>Подпись кнопки: короткое имя окна или «Все окна».</summary>
@@ -929,13 +1014,13 @@ public sealed partial class HotkeyChipViewModel : ObservableObject
 /// Отдельный тип, а не пометка в <see cref="HotkeyRowViewModel"/>: разметка выбирает шаблон
 /// строки по типу элемента, и перемешивать заголовок со строками было бы проверками по признаку.
 /// </remarks>
-public sealed class HotkeySectionViewModel(string windowName)
+public sealed class HotkeySectionViewModel(string windowNameKey) : LocalizedViewModel
 {
-    public string WindowName { get; } = windowName;
+    public string WindowName => Loc.T(windowNameKey);
 }
 
 /// <summary>Строка вкладки горячих клавиш: одно назначение и его редактор захвата.</summary>
-public sealed partial class HotkeyRowViewModel : ObservableObject
+public sealed partial class HotkeyRowViewModel : LocalizedViewModel
 {
     private readonly SettingsViewModel _owner;
 
@@ -953,9 +1038,10 @@ public sealed partial class HotkeyRowViewModel : ObservableObject
         _owner = owner;
 
         Id = action.Id;
-        Name = action.Name;
+        NameKey = action.NameKey;
+        Kind = action.Kind;
         DefaultGesture = action.DefaultGesture;
-        Marker = action.Marker;
+
         _gestureText = gesture;
         ClearCommand = new RelayCommand(Clear);
     }
@@ -963,14 +1049,25 @@ public sealed partial class HotkeyRowViewModel : ObservableObject
     /// <summary>Id каталога: он же ключ в файле настроек.</summary>
     public string Id { get; }
 
-    /// <summary>Имя действия.</summary>
-    public string Name { get; }
+    /// <summary>Ключ локализации имени действия.</summary>
+    public string NameKey { get; }
+
+    /// <summary>Имя действия на текущем языке.</summary>
+    public string Name => Loc.T(NameKey);
+
+    /// <summary>Тип цели: окно / строка / слот.</summary>
+    public HotkeyKind Kind { get; }
 
     /// <summary>Умолчание каталога или пустая строка, когда его нет.</summary>
     public string? DefaultGesture { get; }
 
     /// <summary>Пометка «строка»/«упражнение»: у Window-действий пустая.</summary>
-    public string Marker { get; }
+    public string Marker => Kind switch
+    {
+        HotkeyKind.Row => Loc.T("Hotkey.Marker.Row"),
+        HotkeyKind.Slot => Loc.T("Hotkey.Marker.Slot"),
+        _ => string.Empty,
+    };
 
     /// <summary>Текст строки вкладки: имя плюс пометка в скобках, когда она есть.</summary>
     /// <remarks>

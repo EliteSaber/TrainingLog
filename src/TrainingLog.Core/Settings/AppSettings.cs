@@ -101,6 +101,21 @@ public sealed class AppSettings
     /// </remarks>
     public string PreviousValuesSource { get; set; } = DefaultPreviousValuesSource;
 
+    /// <summary>Язык интерфейса, пока пользователь ничего не выбрал.</summary>
+    /// <remarks>Своё имя держится ради симметрии с другими умолчаниями класса.</remarks>
+    public const string DefaultLanguage = LanguageRules.Default;
+
+    /// <summary>
+    /// Язык интерфейса: русский или английский.
+    /// </summary>
+    /// <remarks>
+    /// Строкой, а не перечислением: файл настроек правят руками, и значение должно читаться глазами.
+    /// Канон задаёт <see cref="LanguageRules"/>, пригодность проверяет он же. Не влияет на
+    /// содержимое базы, ввод пользователя, разбор чисел и машинную культуру — только на текст
+    /// интерфейса и форматирование дат/строк приложения.
+    /// </remarks>
+    public string Language { get; set; } = DefaultLanguage;
+
     /// <summary>Полный адрес файла базы: сохранённые директория и наименование вместе.</summary>
     public string DatabasePath => Path.Combine(DatabaseDirectory, DatabaseName);
 

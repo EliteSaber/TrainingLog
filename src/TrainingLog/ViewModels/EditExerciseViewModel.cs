@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using TrainingLog.Core;
 using TrainingLog.Core.Models;
 using TrainingLog.Core.Repositories;
+using TrainingLog.Services;
 
 namespace TrainingLog.ViewModels;
 
@@ -16,7 +17,7 @@ namespace TrainingLog.ViewModels;
 /// родителем). Родитель — один, из справочника; само упражнение и создающие цикл варианты
 /// исключены; репозиторий перепроверяет. Сохранение допустимо и при изменении только родителя.
 /// </remarks>
-public sealed partial class EditExerciseViewModel : ObservableObject
+public sealed partial class EditExerciseViewModel : LocalizedViewModel
 {
     private readonly Exercise _exercise;
     private readonly IExerciseRepository _repository;
@@ -61,7 +62,7 @@ public sealed partial class EditExerciseViewModel : ObservableObject
     public bool IsNew => _exercise.Id == 0;
 
     /// <summary>Подпись кнопки подтверждения: на добавлении и правке она разная, а окно одно.</summary>
-    public string AcceptText => IsNew ? "Добавить" : "Принять";
+    public string AcceptText => IsNew ? Loc.T("Common.Add") : Loc.T("Common.Accept");
 
     /// <summary>
     /// Признак, что изменения приняты и сохранены. Окно сообщает о записи и закрывается по нему.

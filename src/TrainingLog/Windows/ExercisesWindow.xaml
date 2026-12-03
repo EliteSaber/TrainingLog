@@ -1,6 +1,7 @@
 <Window x:Class="TrainingLog.Windows.ExercisesWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="clr-namespace:TrainingLog.Markup"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="clr-namespace:TrainingLog.ViewModels"
@@ -14,7 +15,7 @@
         Background="{DynamicResource WindowBackground}"
         Foreground="{DynamicResource TextPrimary}"
         Style="{DynamicResource AppWindowStyle}"
-        Title="Упражнения"
+        Title="{loc:Loc Exercises.Title}"
         ShowInTaskbar="True"
         WindowStartupLocation="CenterScreen">
     <!--
@@ -89,7 +90,7 @@
                 <Button Style="{StaticResource GlassButtonIconSoft}"
                         Command="{Binding ImportCommand}"
                         helpers:Hotkey.Id="Exercises.Import"
-                        ToolTip="Импорт упражнений из файла">
+                        ToolTip="{loc:Loc Exercises.ImportTip}">
                     <Button.Content>
                         <Path Width="16"
                               Height="16"
@@ -112,10 +113,10 @@
                         Style="{StaticResource GlassButtonIconSoft}"
                         Click="OnExportClick"
                         IsEnabled="{Binding CanExport}"
-                        AutomationProperties.Name="Выгрузить упражнения в файл"
+                        AutomationProperties.Name="{loc:Loc Exercises.ExportTip}"
                         helpers:BusyButton.IsBusy="{Binding IsExporting}"
                         helpers:Hotkey.Id="Exercises.Export"
-                        ToolTip="Выгрузить упражнения в файл">
+                        ToolTip="{loc:Loc Exercises.ExportTip}">
                     <Button.Content>
                         <Path Width="16"
                               Height="16"
@@ -152,11 +153,11 @@
                     Margin="8,0,0,0"
                     VerticalAlignment="Center"
                     Style="{StaticResource GlassButtonSoft}"
-                    AutomationProperties.Name="Добавить"
+                    AutomationProperties.Name="{loc:Loc Common.Add}"
                     helpers:BusyButton.IsBusy="{Binding AddCommand.IsRunning}"
                     Command="{Binding AddCommand}"
                     helpers:Hotkey.Id="Exercises.Add"
-                    Content="Добавить" />
+                    Content="{loc:Loc Common.Add}" />
         </Grid>
 
         <Grid Grid.Row="2"
@@ -170,7 +171,7 @@
             <TextBlock Grid.Column="0"
                        Background="Transparent"
                        VerticalAlignment="Center"
-                       Text="Поиск"
+                       Text="{loc:Loc Common.Search}"
                        helpers:ClickToFocus.Target="{Binding ElementName=FilterBox}" />
 
             <TextBox x:Name="FilterBox"
@@ -191,9 +192,9 @@
                     Style="{StaticResource GlassButtonIconSoft}"
                     Command="{Binding ToggleSortCommand}"
                     helpers:Hotkey.Id="Exercises.ToggleSort"
-                    ToolTip="Изменить направление сортировки">
+                    ToolTip="{loc:Loc Common.ChangeSort}">
                 <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="Название" />
+                    <TextBlock Text="{loc:Loc Common.Name}" />
                     <!--
                       Треугольник Path'ом, а не символом ▲/▼: рендер символа идёт по метрикам
                       шрифта, и стрелка читалась выше центра строки. Выравнивание Center в той же
@@ -285,27 +286,27 @@
                                             Command="{Binding DataContext.EditCommand,
                                                               RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                             CommandParameter="{Binding}"
-                                            Content="Редактировать" />
+                                            Content="{loc:Loc Common.Edit}" />
 
                                     <!-- Новое упражнение‑наследник: родитель — эта строка; имя вводится в открывшемся окне. -->
                                     <Button Grid.Column="2"
                                             Margin="2,0,0,0"
                                             VerticalAlignment="Center"
                                             Style="{StaticResource GlassButtonIconSoft}"
-                                            AutomationProperties.Name="Создать наследника"
+                                            AutomationProperties.Name="{loc:Loc Exercises.AddInherited}"
                                             Command="{Binding DataContext.AddInheritedCommand,
                                                               RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                             CommandParameter="{Binding}"
-                                            Content="Создать наследника" />
+                                            Content="{loc:Loc Exercises.AddInherited}" />
 
                                     <Button Grid.Column="3"
                                             Margin="2,0,0,0"
                                             VerticalAlignment="Center"
                                             Style="{StaticResource GlassButtonIconSoft}"
-                                            AutomationProperties.Name="Удалить"
+                                            AutomationProperties.Name="{loc:Loc Common.Delete}"
                                             Click="OnDeleteClick"
                                             CommandParameter="{Binding}"
-                                            Content="Удалить">
+                                            Content="{loc:Loc Common.Delete}">
                                         <Button.IsEnabled>
                                             <MultiBinding Converter="{StaticResource IsNotEdited}">
                                                 <Binding />
@@ -325,7 +326,7 @@
                        VerticalAlignment="Center"
                        Foreground="{DynamicResource TextSecondary}"
                        IsHitTestVisible="False"
-                       Text="Справочник пуст"
+                       Text="{loc:Loc Exercises.Empty}"
                        Visibility="{Binding IsEmpty, Converter={StaticResource BooleanToVisibilityConverter}}" />
         </Grid>
 

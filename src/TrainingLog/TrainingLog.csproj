@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
     <ProjectReference Include="..\TrainingLog.Core\TrainingLog.Core.csproj" />
@@ -34,6 +34,10 @@
       но для Image внутри окна .ico должен быть ещё и WPF-ресурсом — иначе Source не найдётся.
     -->
     <Resource Include="Assets\AppIcon.ico" />
+
+    <!-- Словари строк локализации: встроенные, читаются AppLocale по языку. -->
+    <EmbeddedResource Include="Resources\Strings-ru.json" LogicalName="TrainingLog.Resources.Strings-ru.json" />
+    <EmbeddedResource Include="Resources\Strings-en.json" LogicalName="TrainingLog.Resources.Strings-en.json" />
   </ItemGroup>
 
   <PropertyGroup>
