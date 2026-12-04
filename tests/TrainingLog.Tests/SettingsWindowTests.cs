@@ -214,6 +214,48 @@ public sealed class SettingsWindowTests
     }
 
     /// <summary>
+    /// «Отменить» после смены темы откатывает предпросмотр к сохранённому варианту.
+    /// </summary>
+    /// <remarks>
+    /// Откат к срезу файла не должен перебиваться предпросмотром: возврат к сохранённому языку
+    /// поднимает <c>OnLocalized</c> → <c>PropertyChanged(SelectedTheme)</c>, и окно, остающееся
+    /// подписанным, переприменило бы несохранённую тему поверх отката.
+    /// </remarks>
+    [Fact]
+    public void Отмена_ПослеСменыТемы_ВозвращаетСохранённуюТему()
+    {
+        StaRunner.Run(() =>
+        {
+            using var settings = new TemporarySettings();
+            settings.Store.Save(new AppSettings { Theme = ThemeRules.Light });
+
+            AppTheme.Apply(ThemeRules.Light);
+
+            var window = OpenWindow(settings, tab: 0);
+
+            try
+            {
+                var viewModel = (SettingsViewModel)window.DataContext;
+
+                viewModel.SelectedTheme = new ThemeOption(ThemeRules.Dark, "Тёмная");
+
+                // Предпросмотр применился к несохранённому значению.
+                Assert.Equal(ThemeRules.Dark, AppTheme.CurrentChoice);
+
+                var button = ButtonByHotkeyId(window, "Settings.Cancel");
+
+                button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+
+                Assert.Equal(ThemeRules.Light, AppTheme.CurrentChoice);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    /// <summary>
     /// Правка размера применяется к окнам сразу: предпросмотр, как у шрифта и темы. Файл при
     /// этом не меняется — он пишется по «Сохранить».
     /// </summary>

@@ -474,15 +474,24 @@ public partial class SettingsWindow : Window
 
     private void OnClosed(object? sender, EventArgs e)
     {
+        // Отписка до отката: возврат к сохранённому языку поднимает AppLocale.Changed →
+        // OnLocalized → PropertyChanged(SelectedTheme); подписанное окно переприменило бы
+        // несохранённый предпросмотр темы поверх отката к срезу файла.
+        _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        _viewModel.WindowSizesChanged -= OnWindowSizesChanged;
+
         // Выход без сохранения возвращает предпросмотр к срезу файла на открытие окна. По
         // Accepted откат не нужен: модель уже применила выбранное, и файл с ним согласен.
         if (!_viewModel.Accepted)
         {
             AppFonts.Apply(_viewModel.SavedFontName, _viewModel.SavedFontSizePercent);
-            AppTheme.Apply(_viewModel.SavedTheme);
 
-            // Выход без сохранения возвращает язык к срезу файла.
+            // Выход без сохранения возвращает язык к срезу файла. Язык раньше темы: смена языка
+            // поднимает OnLocalized, который трогает выбор темы.
             AppLocale.Instance.Apply(_viewModel.SavedLanguage);
+
+            // Тема — после языка, чтобы переприменение выбора при смене языка не перекрыло откат.
+            AppTheme.Apply(_viewModel.SavedTheme);
 
             // Размеры — тем же порядком: окна, подстроенные предпросмотром, возвращаются к
             // прежнему виду, а не остаются с размером, который не записан.
@@ -490,8 +499,6 @@ public partial class SettingsWindow : Window
             WindowSizes.ApplyToOpenWindows();
         }
 
-        _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
-        _viewModel.WindowSizesChanged -= OnWindowSizesChanged;
         AllowedCharsInput.RemoveRejectedHandler(this, OnInputRejected);
         AllowedCharsInput.RemoveAcceptedHandler(this, OnInputAccepted);
         RemoveHandler(DragValue.DragEndedEvent, _dragEndedHandler);
