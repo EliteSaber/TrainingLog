@@ -46,6 +46,9 @@
             -->
             <helpers:ScrollBarMarginConverter x:Key="ScrollBarMargin" />
 
+            <!-- Низ содержимого меньше, когда горизонтальная полоса нарисована: она сама отделяет. -->
+            <helpers:ScrollablePaddingConverter x:Key="ScrollablePadding" />
+
             <!--
               Крестик очистки нарисован путём, а не глифом: на таком размере глиф мельче
               линии, а иконки приложения рисуются путями.
@@ -121,7 +124,9 @@
                                              RelativeSource={RelativeSource AncestorType=ScrollViewer},
                                              Converter={StaticResource ScrollBarMargin},
                                              ConverterParameter=26}"
-                            Padding="0,12,2,0">
+                            Padding="{Binding ScrollableWidth,
+                                              RelativeSource={RelativeSource AncestorType=ScrollViewer},
+                                              Converter={StaticResource ScrollablePadding}}">
                         <Grid>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />

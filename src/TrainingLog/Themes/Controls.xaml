@@ -1294,7 +1294,9 @@
     </ControlTemplate>
 
     <ControlTemplate x:Key="HorizontalScrollBarTemplate" TargetType="ScrollBar">
-        <Grid Height="12" Background="Transparent">
+        <Grid x:Name="Root"
+              Height="12"
+              Background="Transparent">
             <Track x:Name="PART_Track">
                 <Track.DecreaseRepeatButton>
                     <RepeatButton Command="ScrollBar.PageLeftCommand"
@@ -1310,6 +1312,16 @@
                 </Track.Thumb>
             </Track>
         </Grid>
+        <ControlTemplate.Triggers>
+            <!-- Нечего прокручивать (ScrollBar.IsEnabled=false, _canScroll=false, ScrollableWidth==0):
+                 полоса пуста, трек прозрачен — не занимать 12 px. -->
+            <Trigger Property="IsEnabled"
+                     Value="False">
+                <Setter TargetName="Root"
+                        Property="Height"
+                        Value="0" />
+            </Trigger>
+        </ControlTemplate.Triggers>
     </ControlTemplate>
 
     <!-- Неявный стиль переопределяет системный целиком: полосы прокрутки приложения везде свои -->
