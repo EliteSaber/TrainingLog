@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using System.Windows.Threading;
 
 namespace TrainingLog.Controls;
@@ -10,26 +11,35 @@ namespace TrainingLog.Controls;
 /// показывает его полностью.
 /// </summary>
 /// <remarks>
-/// Два применения: поле ввода с длинным путём базы и заголовок окна, урезанный многоточием.
-/// И там, и там подсказка появляется только при переполнении — значение, которому места
-/// хватает, tooltip-ом не дублируется.
+/// Три применения: поле ввода с длинным путём базы, заголовок окна, урезанный многоточием, и
+/// комбобокс с длинным выбранным пунктом (у закрытого комбобокса пункт обрезается по ширине).
+/// Везде подсказка появляется только при переполнении — значение, которому места хватает,
+/// tooltip-ом не дублируется. Занимает слот <see cref="FrameworkElement.ToolTip"/>: не совмещать
+/// с явным <c>ToolTip</c> на том же элементе.
 ///
 /// У поля признак переполнения — собственные показатели внутреннего ScrollViewer: ExtentWidth
 /// (настоящая ширина текста) больше ViewportWidth (видимой части). Мерить текст отдельно через
 /// FormattedText значило бы собрать в себе шрифт, поля и рамки, а эти показатели их уже учитывают.
 /// У заголовка нет скролла, поэтому полный текст меряется пробным TextBlock с тем же шрифтом,
-/// а сравнивается с ActualWidth видимого.
+/// а сравнивается с ActualWidth видимого. У комбобокса текст — <see cref="ComboBox.SelectionBoxItem"/>,
+/// доступная ширина меряется по <c>PART_ContentPresenter</c> шаблона (ловушка 63); полный текст
+/// подсказки — то, что показывается. Комбобокс с собственным <c>SelectionBoxItemTemplate</c>,
+/// рисующим не просто текст, обрезку и подсказку по тексту не даёт.
 ///
-/// Пересчёт отложен через Dispatcher: показатели меряются укладкой, и в момент TextChanged или
-/// SizeChanged они ещё не посчитаны (NaN) — мгновенный разбор обвёлся бы промахом, отложенный
-/// считает уже по готовым значениям.
+/// Пересчёт отложен через Dispatcher: показатели меряются укладкой, и в момент TextChanged,
+/// SelectionBoxItem-изменения или SizeChanged они ещё не посчитаны (NaN) — мгновенный разбор
+/// обвёлся бы промахом, отложенный считает уже по готовым значениям. Смена привязки (текст
+/// заголовка, выбранный пункт комбобокса) идёт не событием ввода, а <see cref="DependencyPropertyDescriptor"/>.
 ///
 /// Свойство attached, а не поведение: состояния оно не держит, подписка сама ставится и
 /// снимается при включении и выключении, и обработчиками окно не занимается.
 /// </remarks>
 public static class OverflowTip
 {
-    /// <summary>Свойство attached: включить подсказку переполнения для поля или заголовка.</summary>
+    /// <summary>Имя внутреннего `ContentPresenter` в шаблоне ComboBox — точка замера ширины.</summary>
+    private const string ContentPresenterName = "PART_ContentPresenter";
+
+    /// <summary>Свойство attached: включить подсказку переполнения для поля, текстового блока или комбобокса.</summary>
     public static readonly DependencyProperty EnabledProperty = DependencyProperty.RegisterAttached(
         "Enabled",
         typeof(bool),
@@ -63,12 +73,16 @@ public static class OverflowTip
     private static readonly DependencyPropertyDescriptor TitleTextDescriptor =
         DependencyPropertyDescriptor.FromProperty(TextBlock.TextProperty, typeof(TextBlock))!;
 
+    /// <summary>Смена выбранного пункта комбобокса приходит от привязки, а не событием ввода.</summary>
+    private static readonly DependencyPropertyDescriptor SelectionDescriptor =
+        DependencyPropertyDescriptor.FromProperty(ComboBox.SelectionBoxItemProperty, typeof(ComboBox))!;
+
     private static void OnEnabledChanged(DependencyObject element, DependencyPropertyChangedEventArgs e)
     {
-        if (element is not (TextBox or TextBlock))
+        if (element is not (TextBox or TextBlock or ComboBox))
         {
             throw new InvalidOperationException(
-                "Подсказка переполнения задаётся полю ввода TextBox или текстовому блоку TextBlock.");
+                "Подсказка переполнения задаётся полю ввода TextBox, текстовому блоку TextBlock или комбобоксу ComboBox.");
         }
 
         var target = (FrameworkElement)element;
@@ -76,7 +90,8 @@ public static class OverflowTip
         // Отписка перед подпиской: повторное присваивание навесило бы вторые обработчики, и
         // подсказка переставлялась бы дважды.
         target.SizeChanged -= OnSizeChanged;
-        TitleTextDescriptor.RemoveValueChanged(target, OnTitleTextChanged);
+        TitleTextDescriptor.RemoveValueChanged(target, OnTextSourceChanged);
+        SelectionDescriptor.RemoveValueChanged(target, OnTextSourceChanged);
         if (target is TextBox oldBox)
         {
             oldBox.TextChanged -= OnTextChanged;
@@ -90,13 +105,17 @@ public static class OverflowTip
         }
 
         target.SizeChanged += OnSizeChanged;
-        if (target is TextBox box)
+        switch (target)
         {
-            box.TextChanged += OnTextChanged;
-        }
-        else
-        {
-            TitleTextDescriptor.AddValueChanged(target, OnTitleTextChanged);
+            case TextBox box:
+                box.TextChanged += OnTextChanged;
+                break;
+            case ComboBox:
+                SelectionDescriptor.AddValueChanged(target, OnTextSourceChanged);
+                break;
+            case TextBlock:
+                TitleTextDescriptor.AddValueChanged(target, OnTextSourceChanged);
+                break;
         }
 
         Update(target);
@@ -105,7 +124,7 @@ public static class OverflowTip
     private static void OnTextChanged(object sender, TextChangedEventArgs e) =>
         Update((FrameworkElement)sender);
 
-    private static void OnTitleTextChanged(object? sender, EventArgs e) =>
+    private static void OnTextSourceChanged(object? sender, EventArgs e) =>
         Update((FrameworkElement)sender!);
 
     private static void OnSizeChanged(object sender, SizeChangedEventArgs e) =>
@@ -143,29 +162,70 @@ public static class OverflowTip
                     return;
                 }
 
-                block.ToolTip = Overflows(MeasuredTextWidth(block), block.ActualWidth)
+                block.ToolTip = Overflows(MeasuredTextWidth(
+                                              block.Text,
+                                              block.FontFamily,
+                                              block.FontSize,
+                                              block.FontStyle,
+                                              block.FontWeight,
+                                              block.FontStretch),
+                                          block.ActualWidth)
                     ? FullToolTip(block.Text)
                     : null;
                 break;
+
+            case ComboBox combo:
+            {
+                var text = combo.SelectionBoxItem?.ToString();
+
+                // Шаблон может быть ещё не применён; тогда мерить нечем — молчим, не падаем (ловушка 63).
+                var available = combo.Template?.FindName(ContentPresenterName, combo) is FrameworkElement presenter
+                    ? presenter.ActualWidth
+                    : double.NaN;
+
+                if (string.IsNullOrEmpty(text) || double.IsNaN(available) || available <= 0)
+                {
+                    combo.ToolTip = null;
+                    return;
+                }
+
+                combo.ToolTip = Overflows(MeasuredTextWidth(
+                                              text,
+                                              combo.FontFamily,
+                                              combo.FontSize,
+                                              combo.FontStyle,
+                                              combo.FontWeight,
+                                              combo.FontStretch),
+                                          available)
+                    ? FullToolTip(text)
+                    : null;
+                break;
+            }
         }
     }
 
     /// <summary>Ширина полного текста: пробный блок меряется тем же шрифтом и без ограничения ширины.</summary>
     /// <remarks>
-    /// У обрезанного TextBlock DesiredSize равен доступной ширине, а не ширине текста, поэтому
-    /// взять её из самого блока нельзя. Пробный блок повторяет свойства шрифта исходного —
+    /// У обрезанного текста DesiredSize равен доступной ширине, а не ширине текста, поэтому
+    /// взять её из самого блока нельзя. Проба повторяет свойства шрифта исходного —
     /// унаследованные кегль и семейство приходят готовыми значениями.
     /// </remarks>
-    private static double MeasuredTextWidth(TextBlock block)
+    private static double MeasuredTextWidth(
+        string text,
+        FontFamily fontFamily,
+        double fontSize,
+        FontStyle fontStyle,
+        FontWeight fontWeight,
+        FontStretch fontStretch)
     {
         var probe = new TextBlock
         {
-            Text = block.Text,
-            FontFamily = block.FontFamily,
-            FontSize = block.FontSize,
-            FontStyle = block.FontStyle,
-            FontWeight = block.FontWeight,
-            FontStretch = block.FontStretch,
+            Text = text,
+            FontFamily = fontFamily,
+            FontSize = fontSize,
+            FontStyle = fontStyle,
+            FontWeight = fontWeight,
+            FontStretch = fontStretch,
             TextWrapping = TextWrapping.NoWrap,
         };
 

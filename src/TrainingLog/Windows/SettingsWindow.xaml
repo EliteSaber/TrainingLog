@@ -56,6 +56,12 @@
             <PathGeometry x:Key="ClearGlyph" Figures="M 1,1 L 8,8 M 8,1 L 1,8" />
 
             <!--
+              Иконка «папка, контур» для кнопки «Обзор…» (A1): viewBox 24, `Fill={x:Null}` + `Stroke→Foreground`,
+              16×16 `Stretch=Uniform`. Геометрия цвето-независима. (База данных Б2 — отдельным `Ellipse`+`Path`.)
+            -->
+            <PathGeometry x:Key="FolderGlyph" Figures="M 3,4 H 10 L 12,6 H 21 V 19 H 3 Z" />
+
+            <!--
               Нынешний вид кнопок-переходов: стеклянные кнопки, как были. Оставлен рядом с
               новым TabButton, чтобы вернуть прежний вид можно было одним именем стиля, а не
               переписыванием разметки.
@@ -117,432 +123,623 @@
                   26 px, и пока полоса на экране, правый отступ снимается конвертером — иначе
                   поля висели бы за 26 px от полосы. Как в главном окне.
                 -->
+                <!--
+                  Горизонтальная прокрутка ОТКЛЮЧЕНА: переполнение уходит в вертикальный скролл,
+                  контрол-колонка `*` надёжно ограничена, длинное значение обрезается внутри
+                  контрола + подсказка (OverflowTip). Под горизонтальной прокруткой колонка `*`
+                  считается как `Auto` (ловушка 49) — см. механику ниже.
+
+                  ПРОБЛЕМА ГОРИЗОНТАЛЬНОГО СКРОЛЛА (commit bcb11bc) — если когда-нибудь включать
+                  `HorizontalScrollBarVisibility="Auto"` здесь или в другом месте, вспоминать так:
+                  своя горизонтальная полоса 12 px снизу появляется/исчезает, «съедает» место и
+                  уводит низ под себя; ПУСТАЯ (неактивная) полоса тоже занимает 12 px. Механика
+                  НЕ удалена при отключении и готова к повторному включению:
+                    1) `HorizontalScrollBarVisibility="Auto"`;
+                    2) ограничить ширину контента (иначе `*`=`Auto`, `Auto`-колонки не сжимаются,
+                       `ColumnSpan`-дети раздают излишек; ловушка 49) — `MaxWidth`, `*`, `MinWidth`;
+                    3) `ScrollablePadding` на внутренней рамке + `ScrollablePaddingConverter`:
+                       сигнал «полоса нарисована» = `ScrollableWidth > 0`, НЕ
+                       `ComputedHorizontalScrollBarVisibility` (может быть Visible при пустой
+                       полосе); негодное/NaN/отрицательное/`UnsetValue` → «полосы нет»; низ
+                       меньше, когда полоса нарисована; целиком `Thickness` (`Padding.Bottom`
+                       отдельно не привязать);
+                    4) `HorizontalScrollBarTemplate` + `Trigger IsEnabled=false → Height=0`
+                       (Themes/Controls.xaml) прячет пустую полосу;
+                    5) `ScrollBarMargin` (вертикальный скроллбар!) не путать с `ScrollablePadding`;
+                    6) тесты `ScrollablePaddingConverterTests`.
+                  Подробно — PROJECT_CONTEXT.md. `ScrollablePadding`-привязка ниже оставлена:
+                  при `ScrollableWidth=0` отдаёт ветку «полосы нет».
+                -->
                 <ScrollViewer Margin="-26,0,-26,0"
                               VerticalScrollBarVisibility="Auto"
-                              HorizontalScrollBarVisibility="Auto">
+                              HorizontalScrollBarVisibility="Disabled">
                     <Border Margin="{Binding ComputedVerticalScrollBarVisibility,
                                              RelativeSource={RelativeSource AncestorType=ScrollViewer},
                                              Converter={StaticResource ScrollBarMargin},
-                                             ConverterParameter=26}"
+                                             ConverterParameter=0}"
                             Padding="{Binding ScrollableWidth,
                                               RelativeSource={RelativeSource AncestorType=ScrollViewer},
                                               Converter={StaticResource ScrollablePadding}}">
-                        <Grid>
+                        <!--
+                          Секции-рамки (как EditPlanWindow «Все упражнения»/«Порядок в плане»): заголовок
+                          раздела ВНУТРИ рамки, не параметр. Одна общая сетка-скоуп IsSharedSizeScope +
+                          SharedSizeGroup="SettingsLabel" даёт общую ширину колонки подписей МЕЖДУ секциями.
+
+                          Внутри секции ДВЕ колонки `Auto | *`, НЕ третья `Auto` под кнопки; кнопки строки
+                          («Обзор…»/«Выбрать файл…») ВНУТРИ контрольной ячейки, вложенный `* | Auto`.
+
+                          WPF-`Grid` НЕ имеет row-spacing: `Margin="0,8,0,0"` на КАЖДЫЙ элемент (подпись +
+                          контрол + чекбокс + заголовок + подсказка + кнопки); первая строка секции без
+                          `Margin.Top`. Единый ритм 8 + `Padding=4,5` секции + `Margin` секции. Иначе где-то
+                          прилипает.
+
+                          Подпись и поле — ячейки сетки, не горизонтальная панель (ловушка 35). Контрол-колонка
+                          `*` забирает нехватку, `Stretch`, не `Center` (ловушки 35/49). `Auto`-колонка подписей
+                          не сжимается (ловушка 49): `Width=160` (фиксированная, ограниченная ширина для переноса) + `MinWidth=0` + `TextWrapping=Wrap` —
+                          если не помещается, ПЕРЕНОС, строка растёт по высоте, контрол не раздвигается;
+                          `Grid.Column=0`, НЕ `ColumnSpan`, заголовок `Margin="8,0,0,6"`, НЕ длинные подсказки (ловушка 49
+                          третья половина: `ColumnSpan` отдаёт излишек `Auto`-колонкам). `MinWidth` у контролов —
+                          пол; масштаб шрифта 80–150 % (AppFonts) — перенос.
+
+                          `Background="Transparent"` обязателен у подписей (ловушка 13); `ClickToFocus`;
+                          `SemiBold` + `TextPrimary` заголовок. Горизонтальная прокрутка отключена — `*`
+                          надёжно ограничена, длинное значение обрезается + подсказка; `Disabled`; `bcb11bc`
+                          механика НЕ тронута. Рамка секции `LineStrong`, `BorderThickness=1`, `Padding=4,5`;
+                          `BorderBrush` задан `Border.Style`, не атрибутом (EditPlanWindow); `BasedOn` к
+                          `{x:Type Border}` НЕТ — базового стиля `Border` в теме нет; заголовок секции —
+                          `Grid.Column=0`, НЕ `ColumnSpan`, `Margin=4,0,0,6` (EditPlanWindow).
+                        -->
+                        <Grid IsSharedSizeScope="True">
                             <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
 
-                            <!--
-                              Поле устроено и настроено как на главном окне: та же ширина, те же отступы и
-                              центрирование, тот же фильтр цифр. Одно и то же число в двух окнах иначе читалось бы как
-                              два разных счётчика.
-
-                              Подпись и поле в одну строку, две Auto-колонки. Не горизонтальная панель: она меряет
-                              содержимое бесконечной шириной, и перенос у подписи перестал бы работать (ловушка 35).
-
-                              MinWidth у поля — пол колонки, ниже которого она не сжимается: нехватку ширины забирает
-                              подпись и переносится по словам, а поле остаётся прежним. Без него нехватка делилась бы
-                              между ними поровну (ловушка 49) и поле обрезало бы цифру.
-                            -->
-                            <Grid Grid.Row="0">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-
-                                <!--
-                                  Background="Transparent" обязателен: с null-фоном подпись ловит клик только по
-                                  буквам, и клик по пробелу не передал бы фокус (ловушка 13).
-                                -->
-                                <TextBlock Grid.Column="0"
-                                           VerticalAlignment="Center"
-                                           Background="Transparent"
-                                           TextWrapping="Wrap"
-                                           Text="{loc:Loc Settings.DaysCount}"
-                                           helpers:ClickToFocus.Target="{Binding ElementName=DaysCountBox}" />
-
-                                <TextBox x:Name="DaysCountBox"
-                                         Grid.Column="1"
-                                         Width="52"
-                                         MinWidth="52"
-                                         Margin="8,0,0,0"
-                                         VerticalAlignment="Center"
-                                         Padding="4,3"
-                                         HorizontalContentAlignment="Center"
-                                         VerticalContentAlignment="Center"
-                                         helpers:AllowedCharsInput.Allowed="Digits"
-                                         Text="{Binding DaysCount, UpdateSourceTrigger=PropertyChanged}" />
-                            </Grid>
-
-                            <!--
-                              Две строки адреса базы. Кнопка у директории открывает выбор папки, у наименования —
-                              выбор файла *.db: одного диалога «и папка, и файл» в стандартных окнах нет, а файл заодно
-                              подставляет директорию целиком — оба поля остаются согласованы.
-                              Обработчики живут в code-behind: диалоги — работа интерфейса, модели представления им не место.
-
-                              Средняя колонка `*`: путь длиннее подписи и кнопки, нехватку ширины забирает поле.
-                            -->
-                            <Grid Grid.Row="1" Margin="0,12,0,0">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-
-                                <TextBlock Grid.Column="0"
-                                           VerticalAlignment="Center"
-                                           Background="Transparent"
-                                           TextWrapping="Wrap"
-                                           Text="{loc:Loc Settings.DbDirectory}"
-                                           helpers:ClickToFocus.Target="{Binding ElementName=DirectoryBox}" />
-
-                                <TextBox x:Name="DirectoryBox"
-                                         Grid.Column="1"
-                                         Margin="8,0,0,0"
-                                         VerticalAlignment="Center"
-                                         Padding="4,3"
-                                         helpers:OverflowTip.Enabled="True"
-                                         Text="{Binding DatabaseDirectory, UpdateSourceTrigger=PropertyChanged}" />
-
-                                <Button Grid.Column="2"
-                                        Margin="8,0,0,0"
-                                        VerticalAlignment="Center"
-                                        Style="{StaticResource GlassButtonSoft}"
-                                        Content="{loc:Loc Common.Browse}"
-                                        helpers:Hotkey.Id="Settings.PickDirectory"
-                                        Click="OnPickDirectory" />
-                            </Grid>
-
-                            <Grid Grid.Row="2" Margin="0,12,0,0">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-
-                                <TextBlock Grid.Column="0"
-                                           VerticalAlignment="Center"
-                                           Background="Transparent"
-                                           TextWrapping="Wrap"
-                                           Text="{loc:Loc Settings.DbName}"
-                                           helpers:ClickToFocus.Target="{Binding ElementName=NameBox}" />
-
-                                <TextBox x:Name="NameBox"
-                                         Grid.Column="1"
-                                         Margin="8,0,0,0"
-                                         VerticalAlignment="Center"
-                                         Padding="4,3"
-                                         helpers:OverflowTip.Enabled="True"
-                                         Text="{Binding DatabaseName, UpdateSourceTrigger=PropertyChanged}" />
-
-                                <Button Grid.Column="2"
-                                        Margin="8,0,0,0"
-                                        VerticalAlignment="Center"
-                                        Style="{StaticResource GlassButtonSoft}"
-                                        Content="{loc:Loc Common.PickFile}"
-                                        helpers:Hotkey.Id="Settings.PickFile"
-                                        Click="OnPickDatabaseFile" />
-                            </Grid>
-
-                            <!--
-                              Разделитель перед блоком оформления: шрифт, размер и тема — другая тема
-                              настроек, а не продолжение адреса базы. Линия та же, что под вкладками
-                              окна, и идёт во всю ширину.
-                            -->
-                            <Border Grid.Row="3"
-                                    Height="1"
-                                    Margin="0,14,0,0"
-                                    Background="{DynamicResource LineSoft}"
-                                    SnapsToDevicePixels="True" />
-
-                            <!--
-                              Выбор шрифта: список всех системных семейств под строкой поиска, и он
-                              виден сразу — раньше он был спрятан в выпадающем списке, и между
-                              «напечатал в поиск» и «выбрал шрифт» приходилось ещё открывать окно.
-
-                              Список виртуализирован — семейств сотни, и без VirtualizingStackPanel
-                              он построил бы их все разом при первом показе; полоса прокрутки живёт
-                              внутри шаблона списка (ловушка 30).
-                            -->
-                            <Grid Grid.Row="4" Margin="0,8,0,0">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-
-                                <TextBlock Grid.Column="0"
-                                           VerticalAlignment="Center"
-                                           Background="Transparent"
-                                           TextWrapping="Wrap"
-                                           Text="{loc:Loc Settings.Font}"
-                                           helpers:ClickToFocus.Target="{Binding ElementName=FontSearchBox}" />
-
-                                <Grid Grid.Column="1"
-                                      Margin="8,0,0,0">
+                            <!-- ===================== Секция «Журнал» ===================== -->
+                            <Border Grid.Row="0"
+                                    Margin="4,0,0,8"
+                                    Padding="4,5"
+                                    BorderThickness="1">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="BorderBrush" Value="{DynamicResource LineStrong}" />
+                                    </Style>
+                                </Border.Style>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="160" MinWidth="0" SharedSizeGroup="SettingsLabel" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
                                     <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
                                         <RowDefinition Height="Auto" />
                                         <RowDefinition Height="Auto" />
                                     </Grid.RowDefinitions>
 
-                                    <!--
-                                      Правый отступ поля — место под крестик: текст под ним не заезжает,
-                                      а ширина поля при появлении крестика не меняется — крестик лежит
-                                      поверх поля, а не рядом с ним.
-                                    -->
-                                    <TextBox x:Name="FontSearchBox"
-                                             Grid.Row="0"
-                                             Padding="4,3,30,3"
-                                             ToolTip="{loc:Loc Settings.FontSearchTip}"
-                                             Text="{Binding FontSearch, UpdateSourceTrigger=PropertyChanged}" />
-
-                                    <!--
-                                      Плейсхолдер рисуется ПОВЕРХ поля: фон у TextBox непрозрачный,
-                                      и подложка под ним была бы не видна, поэтому блок объявлен после
-                                      TextBox — в Grid рисуется последним. IsHitTestVisible=False
-                                      обязателен: иначе надпись перехватывала бы нажатия и в поле
-                                      нельзя было бы ни поставить каретку, ни вставить из буфера.
-                                    -->
                                     <TextBlock Grid.Row="0"
-                                               HorizontalAlignment="Left"
-                                               Margin="5,0,0,0"
-                                               VerticalAlignment="Center"
-                                               IsHitTestVisible="False"
-                                               Foreground="{DynamicResource TextSecondary}"
-                                               Text="{Binding FontSearchPlaceholder}"
-                                               Visibility="{Binding HasFontSearchPlaceholder, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                               Grid.Column="0"
+                                               Margin="8,0,0,6"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextPrimary}"
+                                               Text="{loc:Loc Settings.Section.Journal}" />
 
                                     <!--
-                                      Крестик внутри поля: он и есть часть поля, а не соседняя кнопка.
-                                      Показан, только когда поле не пустое.
+                                      Поле устроено и настроено как на главном окне: та же ширина, те же отступы и
+                                      центрирование, тот же фильтр цифр. Одно и то же число в двух окнах иначе читалось бы как
+                                      два разных счётчика. Поле растянуто как другие поля ввода (`Grid.Column=1`, `*`, не `Width=52`).
                                     -->
-                                    <Button x:Name="ClearFontSearchButton"
-                                            Grid.Row="0"
-                                            Width="18"
-                                            Height="18"
-                                            Margin="0,0,5,0"
-                                            HorizontalAlignment="Right"
-                                            VerticalAlignment="Center"
-                                            Style="{StaticResource GlassButtonIconFlat}"
-                                            Command="{Binding ClearFontSearchCommand}"
-                                            Visibility="{Binding HasFontSearch, Converter={StaticResource BooleanToVisibilityConverter}}"
-                                            ToolTip="{loc:Loc Common.ClearSearch}">
-                                        <Path Width="9"
-                                              Height="9"
-                                              Data="{StaticResource ClearGlyph}"
-                                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                              StrokeThickness="1.3"
-                                              StrokeStartLineCap="Round"
-                                              StrokeEndLineCap="Round" />
-                                    </Button>
-
-                                    <ListBox x:Name="FontList"
-                                             Grid.Row="1"
-                                             Margin="0,6,0,0"
-                                             Height="120"
-                                             ItemsSource="{Binding FilteredFonts}"
-                                             SelectedItem="{Binding SelectedFont}">
-                                        <ListBox.ItemTemplate>
-                                            <DataTemplate>
-                                                <TextBlock Text="{Binding Name}" />
-                                            </DataTemplate>
-                                        </ListBox.ItemTemplate>
-                                    </ListBox>
-
                                     <TextBlock Grid.Row="1"
-                                               Margin="0,6,0,0"
-                                               Height="120"
-                                               HorizontalAlignment="Center"
+                                               Grid.Column="0"
+                                               Margin="0,8,0,0"
                                                VerticalAlignment="Center"
-                                               Foreground="{DynamicResource TextSecondary}"
-                                               IsHitTestVisible="False"
-                                               Text="{loc:Loc Settings.FontsNotFound}"
-                                               Visibility="{Binding IsFontListEmpty, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                               Background="Transparent"
+                                               TextWrapping="Wrap"
+                                               Text="{loc:Loc Settings.DaysCount}"
+                                               helpers:ClickToFocus.Target="{Binding ElementName=DaysCountBox}" />
+
+                                    <TextBox x:Name="DaysCountBox"
+                                             Grid.Row="1"
+                                             Grid.Column="1"
+                                             Margin="8,8,0,0"
+                                             VerticalAlignment="Center"
+                                             Padding="4,3"
+                                             HorizontalContentAlignment="Center"
+                                             VerticalContentAlignment="Center"
+                                             helpers:AllowedCharsInput.Allowed="Digits"
+                                             MinHeight="{Binding ActualHeight, ElementName=DirectoryBox}"
+                                             Text="{Binding DaysCount, UpdateSourceTrigger=PropertyChanged}" />
+
+                                    <!--
+                                      Поведение при запуске: свёрнутый фильтр оставляет в шапке журнала одну
+                                      строку-сводку вместо двух строк с полями. Действует при следующем запуске —
+                                      главное окно читает файл при создании, сохранение не переключает вид на месте
+                                      (`Settings.AppliedNextStart`, не дублировать).
+
+                                      Название параметра в КОЛОНКЕ 0, чекбокс в КОЛОНКЕ 1, квадрат `HorizontalAlignment=Left`,
+                                      `Content=""`. БОЛЬШОЙ квадрат `CheckBoxSquareLeft` (копия `CheckBoxSquareRight`-визуала,
+                                      квадрат `Box Width/Height=Height`, `HorizontalAlignment=Left`, без правой зоны `Tag`);
+                                      квадрат = `Height`, `Height={Binding ActualHeight, ElementName=DirectoryBox}` — высота
+                                      текстового поля, масштабируется размером шрифта. `CheckBoxSquareRight` на главном
+                                      окне НЕ трогаем. `Focusable` не отключаем.
+                                    -->
+                                    <TextBlock Grid.Row="2"
+                                               Grid.Column="0"
+                                               Margin="0,8,0,0"
+                                               VerticalAlignment="Center"
+                                               Background="Transparent"
+                                               TextWrapping="Wrap"
+                                               Text="{loc:Loc Settings.CollapseFilters}"
+                                               helpers:ClickToFocus.Target="{Binding ElementName=CollapseFiltersBox}" />
+
+                                    <CheckBox x:Name="CollapseFiltersBox"
+                                              Grid.Row="2"
+                                              Grid.Column="1"
+                                              Style="{StaticResource CheckBoxSquareLeft}"
+                                              Margin="8,8,0,0"
+                                              HorizontalAlignment="Left"
+                                              VerticalAlignment="Center"
+                                              Height="{Binding ActualHeight, ElementName=DirectoryBox}"
+                                              Content=""
+                                              IsChecked="{Binding CollapseFiltersOnStartup}" />
                                 </Grid>
-                            </Grid>
+                            </Border>
 
-                            <!--
-                              Размер шрифта — пресетами, а не полем: годных значений шесть, и поле с
-                              фильтром цифр проверяло бы ввод, который ComboBox и так не берёт за
-                              пределы списка.
-                            -->
-                            <Grid Grid.Row="5" Margin="0,12,0,0">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
+                            <!-- ===================== Секция «База данных» ===================== -->
+                            <Border Grid.Row="1"
+                                    Margin="4,0,0,8"
+                                    Padding="4,5"
+                                    BorderThickness="1">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="BorderBrush" Value="{DynamicResource LineStrong}" />
+                                    </Style>
+                                </Border.Style>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="160" MinWidth="0" SharedSizeGroup="SettingsLabel" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
 
-                                <TextBlock Grid.Column="0"
-                                           VerticalAlignment="Center"
-                                           Background="Transparent"
-                                           TextWrapping="Wrap"
-                                           Text="{loc:Loc Settings.FontSize}"
-                                           helpers:ClickToFocus.Target="{Binding ElementName=ScaleBox}" />
+                                    <TextBlock Grid.Row="0"
+                                               Grid.Column="0"
+                                               Margin="8,0,0,6"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextPrimary}"
+                                               Text="{loc:Loc Settings.Section.Database}" />
 
-                                <ComboBox x:Name="ScaleBox"
+                                    <!--
+                                      Две строки адреса базы. Кнопка у директории открывает выбор папки, у наименования —
+                                      выбор файла *.db: одного диалога «и папка, и файл» в стандартных окнах нет, а файл заодно
+                                      подставляет директорию целиком — оба поля остаются согласованы. Обработчики в
+                                      code-behind. Кнопка-иконка ВНУТРИ контрольной ячейки `* | Auto`, не третья колонка;
+                                      путь длиннее подписи и кнопки, нехватку забирает поле. Путь `OverflowTip`.
+                                    -->
+                                    <TextBlock Grid.Row="1"
+                                               Grid.Column="0"
+                                               Margin="0,8,0,0"
+                                               VerticalAlignment="Center"
+                                               Background="Transparent"
+                                               TextWrapping="Wrap"
+                                               Text="{loc:Loc Settings.DbDirectory}"
+                                               helpers:ClickToFocus.Target="{Binding ElementName=DirectoryBox}" />
+
+                                    <Grid Grid.Row="1"
                                           Grid.Column="1"
-                                          Margin="8,0,0,0"
-                                          Width="120"
-                                          HorizontalAlignment="Left"
-                                          VerticalAlignment="Center"
-                                          ItemsSource="{Binding ScaleOptions}"
-                                          SelectedItem="{Binding SelectedScale}" />
-                            </Grid>
+                                          Margin="8,8,0,0">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="DirectoryBox"
+                                                 Grid.Row="0"
+                                                 Grid.Column="0"
+                                                 VerticalAlignment="Center"
+                                                 Padding="4,3"
+                                                 helpers:OverflowTip.Enabled="True"
+                                                 Text="{Binding DatabaseDirectory, UpdateSourceTrigger=PropertyChanged}" />
+                                        <!--
+                                          Иконка A1 «папка, контур» вместо текста «Обзор…»; стиль как у шестерёнки
+                                          `SettingsButton` (GlassButtonIconSoft, Padding=8, 16×16, Stretch=Uniform);
+                                          Fill/Stroke → `Foreground` кнопки: темы Light/Dark/System, hover/pressed/
+                                          disabled красят иконку, НЕ хардкод `#`. Название в подсказке + доступное
+                                          имя; `Focusable` НЕ отключаем; горячая клавиша `Settings.PickDirectory`.
+                                        -->
+                                        <Button Grid.Row="0"
+                                                Grid.Column="1"
+                                                Margin="0,-4,-2,0"
+                                                Padding="8"
+                                                VerticalAlignment="Center"
+                                                Style="{StaticResource GlassButtonIconSoft}"
+                                                ToolTip="{loc:Loc Common.Browse}"
+                                                AutomationProperties.Name="{loc:Loc Common.Browse}"
+                                                helpers:Hotkey.Id="Settings.PickDirectory"
+                                                Click="OnPickDirectory">
+                                            <Path Width="16"
+                                                  Height="16"
+                                                  Stretch="Uniform"
+                                                  Data="{StaticResource FolderGlyph}"
+                                                  Fill="{x:Null}"
+                                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                  StrokeThickness="1.5"
+                                                  StrokeLineJoin="Round" />
+                                        </Button>
+                                    </Grid>
 
-                            <!--
-                              Тема оформления: выбор из трёх значений. Поле и подпись — как у остальных
-                              строк вкладки.
+                                    <TextBlock Grid.Row="2"
+                                               Grid.Column="0"
+                                               Margin="0,8,0,0"
+                                               VerticalAlignment="Center"
+                                               Background="Transparent"
+                                               TextWrapping="Wrap"
+                                               Text="{loc:Loc Settings.DbName}"
+                                               helpers:ClickToFocus.Target="{Binding ElementName=NameBox}" />
 
-                              Показывается подпись, а в файл пишется значение: у пункта их два, и
-                              ComboBox берёт подпись через DisplayMemberPath.
-                            -->
-                            <Grid Grid.Row="6" Margin="0,12,0,0">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-
-                                <TextBlock Grid.Column="0"
-                                           VerticalAlignment="Center"
-                                           Background="Transparent"
-                                           TextWrapping="Wrap"
-                                           Text="{loc:Loc Settings.Theme}"
-                                           helpers:ClickToFocus.Target="{Binding ElementName=ThemeBox}" />
-
-                                <ComboBox x:Name="ThemeBox"
+                                    <Grid Grid.Row="2"
                                           Grid.Column="1"
-                                          Margin="8,0,0,0"
-                                          Width="160"
-                                          HorizontalAlignment="Left"
-                                          VerticalAlignment="Center"
-                                          ItemsSource="{Binding ThemeOptions}"
-                                          SelectedItem="{Binding SelectedTheme}"
-                                          DisplayMemberPath="Display" />
-                            </Grid>
+                                          Margin="8,8,0,0">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="NameBox"
+                                                 Grid.Row="0"
+                                                 Grid.Column="0"
+                                                 VerticalAlignment="Center"
+                                                 Padding="4,3"
+                                                 helpers:OverflowTip.Enabled="True"
+                                                 MinHeight="{Binding ActualHeight, ElementName=DirectoryBox}"
+                                                 Text="{Binding DatabaseName, UpdateSourceTrigger=PropertyChanged}" />
+                                        <!--
+                                          Иконка Б2 «база данных (цилиндр)» вместо текста «Выбрать файл…» (*.db);
+                                          стиль/цвета/подсказка/имя/`Focusable`/`Settings.PickFile` как у «Обзор…».
+                                          `<ellipse>` нельзя в `Path.Data` → отдельный `Ellipse` в `Viewbox`+`Canvas`.
+                                        -->
+                                        <Button Grid.Row="0"
+                                                Grid.Column="1"
+                                                Margin="0,-4,-2,0"
+                                                Padding="8"
+                                                VerticalAlignment="Center"
+                                                Style="{StaticResource GlassButtonIconSoft}"
+                                                ToolTip="{loc:Loc Common.PickFile}"
+                                                AutomationProperties.Name="{loc:Loc Common.PickFile}"
+                                                helpers:Hotkey.Id="Settings.PickFile"
+                                                Click="OnPickDatabaseFile">
+                                            <Viewbox Width="16"
+                                                     Height="16"
+                                                     Stretch="Uniform">
+                                                <Canvas Width="24"
+                                                        Height="24">
+                                                    <Ellipse Canvas.Left="4"
+                                                             Canvas.Top="2"
+                                                             Width="16"
+                                                             Height="6"
+                                                             Fill="{x:Null}"
+                                                             Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                             StrokeThickness="1.5" />
+                                                    <Path Data="M4,5 V19 C4,20.66 7.58,22 12,22 C16.42,22 20,20.66 20,19 V5"
+                                                          Fill="{x:Null}"
+                                                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                          StrokeThickness="1.5"
+                                                          StrokeStartLineCap="Round"
+                                                          StrokeEndLineCap="Round"
+                                                          StrokeLineJoin="Round" />
+                                                    <Path Data="M4,12 C4,13.66 7.58,15 12,15 C16.42,15 20,13.66 20,12"
+                                                          Fill="{x:Null}"
+                                                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                          StrokeThickness="1.5"
+                                                          StrokeStartLineCap="Round"
+                                                          StrokeEndLineCap="Round"
+                                                          StrokeLineJoin="Round" />
+                                                </Canvas>
+                                            </Viewbox>
+                                        </Button>
+                                    </Grid>
 
-                            <!--
-                              Поведение при запуске: свёрнутый фильтр оставляет в шапке журнала одну
-                              строку-сводку вместо двух строк с полями. Действует при следующем
-                              запуске — главное окно читает файл при создании, и сохранение
-                              параметров не переключает вид на месте.
-                            -->
-                            <CheckBox Grid.Row="7"
-                                      Margin="0,14,0,0"
-                                      HorizontalAlignment="Left"
-                                      VerticalAlignment="Center"
-                                      Content="{loc:Loc Settings.CollapseFilters}"
-                                      ToolTip="{loc:Loc Settings.AppliedNextStart}"
-                                      IsChecked="{Binding CollapseFiltersOnStartup}" />
+                                    <!-- Адрес базы применяется при следующем запуске: соединение строится один раз, при старте. -->
+                                    <TextBlock Grid.Row="3"
+                                               Grid.Column="1"
+                                               Margin="8,8,0,0"
+                                               TextWrapping="Wrap"
+                                               Foreground="{DynamicResource TextSecondary}"
+                                               Text="{loc:Loc Settings.AppliedNextStart}" />
+                                </Grid>
+                            </Border>
 
-                            <!--
-                              Поведение примечания в окне дня: когда его раскрывать при смене
-                              упражнения. Ручное раскрытие и сворачивание настройка не ограничивает —
-                              она задаёт только автоматическое состояние при переключении.
+                            <!-- ===================== Секция «Оформление» ===================== -->
+                            <Border Grid.Row="2"
+                                    Margin="4,0,0,8"
+                                    Padding="4,5"
+                                    BorderThickness="1">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="BorderBrush" Value="{DynamicResource LineStrong}" />
+                                    </Style>
+                                </Border.Style>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="160" MinWidth="0" SharedSizeGroup="SettingsLabel" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
 
-                              Действует при следующем открытии окна дня: модель окна читает значение
-                              один раз, при создании, и сохранение параметров текущее окно не меняет.
+                                    <!-- Шрифт, размер, тема, язык. Применяется сразу, предпросмотром, до «Сохранить». -->
+                                    <TextBlock Grid.Row="0"
+                                               Grid.Column="0"
+                                               Margin="8,0,0,6"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextPrimary}"
+                                               Text="{loc:Loc Settings.Section.Appearance}" />
 
-                              Показывается подпись, а в файл пишется значение: у пункта их два, и
-                              ComboBox берёт подпись через DisplayMemberPath. Ширина по содержимому:
-                              самая длинная подпись не должна обрезаться.
-                            -->
-                            <Grid Grid.Row="8" Margin="0,12,0,0">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
+                                    <!--
+                                      Выбор шрифта: список всех системных семейств под строкой поиска, виден сразу.
+                                      Список виртуализирован (ловушка 30); `ScrollViewer` внутри шаблона `FontList`.
+                                      Подпись `VerticalAlignment=Top`, выровнена по строке поиска. Поиск+крестик,
+                                      плейсхолдер (ловушка 44), «Шрифтов не найдено», `ScrollSelectedFontIntoView` целы.
+                                    -->
+                                    <TextBlock Grid.Row="1"
+                                               Grid.Column="0"
+                                               Margin="0,8,0,0"
+                                               VerticalAlignment="Top"
+                                               Background="Transparent"
+                                               TextWrapping="Wrap"
+                                               Text="{loc:Loc Settings.Font}"
+                                               helpers:ClickToFocus.Target="{Binding ElementName=FontSearchBox}" />
 
-                                <TextBlock Grid.Column="0"
-                                           VerticalAlignment="Center"
-                                           Background="Transparent"
-                                           TextWrapping="Wrap"
-                                           Text="{loc:Loc Common.Note}"
-                                           helpers:ClickToFocus.Target="{Binding ElementName=NotesExpansionBox}" />
-
-                                <ComboBox x:Name="NotesExpansionBox"
+                                    <Grid Grid.Row="1"
                                           Grid.Column="1"
-                                          Margin="8,0,0,0"
-                                          MinWidth="220"
-                                          HorizontalAlignment="Left"
-                                          VerticalAlignment="Center"
-                                          ItemsSource="{Binding NotesExpansionOptions}"
-                                          SelectedItem="{Binding SelectedNotesExpansion}"
-                                          DisplayMemberPath="Display"
-                                          ToolTip="{loc:Loc Settings.AppliedNextDay}" />
-                            </Grid>
+                                          Margin="8,8,0,0">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
 
-                            <!--
-                              Откуда подтягивать значения прошлого раза в окне дня: только из
-                              последней записи с тем же планом или из последнего выполнения каждого
-                              упражнения независимо от планов — упражнение, повторяющееся в
-                              нескольких планах, тогда подтягивается из последнего такого
-                              упражнения.
+                                        <!-- Правый отступ поля — место под крестик: ширина при его появлении не меняется. -->
+                                        <TextBox x:Name="FontSearchBox"
+                                                 Grid.Row="0"
+                                                 Padding="4,3,30,3"
+                                                 ToolTip="{loc:Loc Settings.FontSearchTip}"
+                                                 MinHeight="{Binding ActualHeight, ElementName=DirectoryBox}"
+                                                 Text="{Binding FontSearch, UpdateSourceTrigger=PropertyChanged}" />
 
-                              Действует при следующем открытии окна дня: модель окна читает значение
-                              один раз, при создании, и сохранение параметров текущее окно не меняет.
+                                        <!-- Плейсхолдер ПОВЕРХ поля, после TextBox, IsHitTestVisible=False (ловушка 44). -->
+                                        <TextBlock Grid.Row="0"
+                                                   HorizontalAlignment="Left"
+                                                   Margin="5,0,0,0"
+                                                   VerticalAlignment="Center"
+                                                   IsHitTestVisible="False"
+                                                   Foreground="{DynamicResource TextSecondary}"
+                                                   Text="{Binding FontSearchPlaceholder}"
+                                                   Visibility="{Binding HasFontSearchPlaceholder, Converter={StaticResource BooleanToVisibilityConverter}}" />
 
-                              Показывается подпись, а в файл пишется значение: у пункта их два, и
-                              ComboBox берёт подпись через DisplayMemberPath. Ширина по содержимому:
-                              самая длинная подпись не должна обрезаться.
-                            -->
-                            <Grid Grid.Row="9" Margin="0,12,0,0">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
+                                        <!-- Крестик внутри поля; показан, только когда поле не пустое. -->
+                                        <Button x:Name="ClearFontSearchButton"
+                                                Grid.Row="0"
+                                                Width="18"
+                                                Height="18"
+                                                Margin="0,0,5,0"
+                                                HorizontalAlignment="Right"
+                                                VerticalAlignment="Center"
+                                                Style="{StaticResource GlassButtonIconFlat}"
+                                                Command="{Binding ClearFontSearchCommand}"
+                                                Visibility="{Binding HasFontSearch, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                ToolTip="{loc:Loc Common.ClearSearch}">
+                                            <Path Width="9"
+                                                  Height="9"
+                                                  Data="{StaticResource ClearGlyph}"
+                                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                  StrokeThickness="1.3"
+                                                  StrokeStartLineCap="Round"
+                                                  StrokeEndLineCap="Round" />
+                                        </Button>
 
-                                <TextBlock Grid.Column="0"
-                                           VerticalAlignment="Center"
-                                           Background="Transparent"
-                                           TextWrapping="Wrap"
-                                           Text="{loc:Loc Settings.PreviousValuesSource}"
-                                           helpers:ClickToFocus.Target="{Binding ElementName=PreviousValuesSourceBox}" />
+                                        <ListBox x:Name="FontList"
+                                                 Grid.Row="1"
+                                                 Margin="0,8,0,0"
+                                                 Height="120"
+                                                 ItemsSource="{Binding FilteredFonts}"
+                                                 SelectedItem="{Binding SelectedFont}">
+                                            <ListBox.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding Name}" />
+                                                </DataTemplate>
+                                            </ListBox.ItemTemplate>
+                                        </ListBox>
 
-                                <ComboBox x:Name="PreviousValuesSourceBox"
-                                          Grid.Column="1"
-                                          Margin="8,0,0,0"
-                                          MinWidth="220"
-                                          HorizontalAlignment="Left"
-                                          VerticalAlignment="Center"
-                                          ItemsSource="{Binding PreviousValuesSourceOptions}"
-                                          SelectedItem="{Binding SelectedPreviousValuesSource}"
-                                          DisplayMemberPath="Display"
-                                          ToolTip="{loc:Loc Settings.AppliedNextDay}" />
-                            </Grid>
+                                        <TextBlock Grid.Row="1"
+                                                   Margin="0,8,0,0"
+                                                   Height="120"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource TextSecondary}"
+                                                   IsHitTestVisible="False"
+                                                   Text="{loc:Loc Settings.FontsNotFound}"
+                                                   Visibility="{Binding IsFontListEmpty, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                    </Grid>
 
-                            <!-- Язык интерфейса: русский (по умолчанию) или английский; применяется на месте. -->
-                            <Grid Grid.Row="10" Margin="0,12,0,0">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
+                                    <!--
+                                      Размер шрифта — пресетами. Подпись со знаком процента, в модель пишется число:
+                                      `ScaleOption(Value,Label)`, `DisplayMemberPath=Label`, `SelectedValuePath=Value`,
+                                      `SelectedValue=SelectedScale`. Комбобокс на всю ширину; обрезка + `OverflowTip`.
+                                    -->
+                                    <TextBlock Grid.Row="2"
+                                               Grid.Column="0"
+                                               Margin="0,8,0,0"
+                                               VerticalAlignment="Center"
+                                               Background="Transparent"
+                                               TextWrapping="Wrap"
+                                               Text="{loc:Loc Settings.FontSize}"
+                                               helpers:ClickToFocus.Target="{Binding ElementName=ScaleBox}" />
 
-                                <TextBlock Grid.Column="0"
-                                           VerticalAlignment="Center"
-                                           Background="Transparent"
-                                           TextWrapping="Wrap"
-                                           Text="{loc:Loc Settings.Language}"
-                                           helpers:ClickToFocus.Target="{Binding ElementName=LanguageBox}" />
+                                    <ComboBox x:Name="ScaleBox"
+                                              Grid.Row="2"
+                                              Grid.Column="1"
+                                              Margin="8,8,0,0"
+                                              VerticalAlignment="Center"
+                                              ItemsSource="{Binding ScaleOptions}"
+                                              DisplayMemberPath="Label"
+                                              SelectedValuePath="Value"
+                                              SelectedValue="{Binding SelectedScale}"
+                                              helpers:OverflowTip.Enabled="True"
+                                              MinHeight="{Binding ActualHeight, ElementName=DirectoryBox}"
+                                              VerticalContentAlignment="Center" />
 
-                                <ComboBox x:Name="LanguageBox"
-                                          Grid.Column="1"
-                                          Margin="8,0,0,0"
-                                          MinWidth="160"
-                                          HorizontalAlignment="Left"
-                                          VerticalAlignment="Center"
-                                          ItemsSource="{Binding LanguageOptions}"
-                                          SelectedItem="{Binding SelectedLanguage}"
-                                          DisplayMemberPath="Display" />
-                            </Grid>
+                                    <!-- Тема: выбор из трёх; подпись показывается, в файл — значение (DisplayMemberPath). -->
+                                    <TextBlock Grid.Row="3"
+                                               Grid.Column="0"
+                                               Margin="0,8,0,0"
+                                               VerticalAlignment="Center"
+                                               Background="Transparent"
+                                               TextWrapping="Wrap"
+                                               Text="{loc:Loc Settings.Theme}"
+                                               helpers:ClickToFocus.Target="{Binding ElementName=ThemeBox}" />
+
+                                    <ComboBox x:Name="ThemeBox"
+                                              Grid.Row="3"
+                                              Grid.Column="1"
+                                              Margin="8,8,0,0"
+                                              VerticalAlignment="Center"
+                                              ItemsSource="{Binding ThemeOptions}"
+                                              SelectedItem="{Binding SelectedTheme}"
+                                              DisplayMemberPath="Display"
+                                              helpers:OverflowTip.Enabled="True"
+                                              MinHeight="{Binding ActualHeight, ElementName=DirectoryBox}"
+                                              VerticalContentAlignment="Center" />
+
+                                    <!-- Язык интерфейса: русский (по умолчанию) или английский; применяется на месте. Внутри «Оформления». -->
+                                    <TextBlock Grid.Row="4"
+                                               Grid.Column="0"
+                                               Margin="0,8,0,0"
+                                               VerticalAlignment="Center"
+                                               Background="Transparent"
+                                               TextWrapping="Wrap"
+                                               Text="{loc:Loc Settings.Language}"
+                                               helpers:ClickToFocus.Target="{Binding ElementName=LanguageBox}" />
+
+                                    <ComboBox x:Name="LanguageBox"
+                                              Grid.Row="4"
+                                              Grid.Column="1"
+                                              Margin="8,8,0,0"
+                                              VerticalAlignment="Center"
+                                              ItemsSource="{Binding LanguageOptions}"
+                                              SelectedItem="{Binding SelectedLanguage}"
+                                              DisplayMemberPath="Display"
+                                              helpers:OverflowTip.Enabled="True"
+                                              MinHeight="{Binding ActualHeight, ElementName=DirectoryBox}"
+                                              VerticalContentAlignment="Center" />
+                                </Grid>
+                            </Border>
+
+                            <!-- ===================== Секция «Окно дня» ===================== -->
+                            <Border Grid.Row="3"
+                                    Margin="4,0,0,8"
+                                    Padding="4,5"
+                                    BorderThickness="1">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="BorderBrush" Value="{DynamicResource LineStrong}" />
+                                    </Style>
+                                </Border.Style>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="160" MinWidth="0" SharedSizeGroup="SettingsLabel" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+
+                                    <!-- Обе настройки действуют при следующем открытии окна дня (`Settings.AppliedNextDay`). -->
+                                    <TextBlock Grid.Row="0"
+                                               Grid.Column="0"
+                                               Margin="8,0,0,6"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextPrimary}"
+                                               Text="{loc:Loc Settings.Section.DayWindow}" />
+
+                                    <!--
+                                      Поведение примечания в окне дня: когда его раскрывать при смене упражнения.
+                                      Ручное раскрытие/сворачивание не ограничено; авто-состояние при переключении.
+                                      `Settings.NotesExpansion` «Раскрытие примечания»; подпись→значение (DisplayMemberPath).
+                                    -->
+                                    <TextBlock Grid.Row="1"
+                                               Grid.Column="0"
+                                               Margin="0,8,0,0"
+                                               VerticalAlignment="Center"
+                                               Background="Transparent"
+                                               TextWrapping="Wrap"
+                                               Text="{loc:Loc Settings.NotesExpansion}"
+                                               helpers:ClickToFocus.Target="{Binding ElementName=NotesExpansionBox}" />
+
+                                    <ComboBox x:Name="NotesExpansionBox"
+                                              Grid.Row="1"
+                                              Grid.Column="1"
+                                              Margin="8,8,0,0"
+                                              VerticalAlignment="Center"
+                                              ItemsSource="{Binding NotesExpansionOptions}"
+                                              SelectedItem="{Binding SelectedNotesExpansion}"
+                                              DisplayMemberPath="Display"
+                                              helpers:OverflowTip.Enabled="True"
+                                              MinHeight="{Binding ActualHeight, ElementName=DirectoryBox}"
+                                              VerticalContentAlignment="Center" />
+
+                                    <!--
+                                      Откуда подтягивать значения прошлого раза: только из последней записи с тем же
+                                      планом или из последнего выполнения каждого упражнения независимо от планов.
+                                      `Settings.PreviousValuesSource` «Откуда брать значения прошлого раза».
+                                    -->
+                                    <TextBlock Grid.Row="2"
+                                               Grid.Column="0"
+                                               Margin="0,8,0,0"
+                                               VerticalAlignment="Center"
+                                               Background="Transparent"
+                                               TextWrapping="Wrap"
+                                               Text="{loc:Loc Settings.PreviousValuesSource}"
+                                               helpers:ClickToFocus.Target="{Binding ElementName=PreviousValuesSourceBox}" />
+
+                                    <ComboBox x:Name="PreviousValuesSourceBox"
+                                              Grid.Row="2"
+                                              Grid.Column="1"
+                                              Margin="8,8,0,0"
+                                              VerticalAlignment="Center"
+                                              ItemsSource="{Binding PreviousValuesSourceOptions}"
+                                              SelectedItem="{Binding SelectedPreviousValuesSource}"
+                                              DisplayMemberPath="Display"
+                                              helpers:OverflowTip.Enabled="True"
+                                              MinHeight="{Binding ActualHeight, ElementName=DirectoryBox}"
+                                              VerticalContentAlignment="Center" />
+
+                                    <!-- Обе настройки секции читаются один раз при создании окна дня. -->
+                                    <TextBlock Grid.Row="3"
+                                               Grid.Column="1"
+                                               Margin="8,8,0,0"
+                                               TextWrapping="Wrap"
+                                               Foreground="{DynamicResource TextSecondary}"
+                                               Text="{loc:Loc Settings.AppliedNextDay}" />
+                                </Grid>
+                            </Border>
                         </Grid>
                     </Border>
                 </ScrollViewer>

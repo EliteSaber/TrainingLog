@@ -54,6 +54,7 @@
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Padding" Value="5,2" />
         <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="Template">
             <Setter.Value>
@@ -532,6 +533,76 @@
         </Setter>
     </Style>
 
+    <!--
+      Чекбокс БОЛЬШОЙ, как `CheckBoxSquareRight`, но КВАДРАТ ПРИЖАТ ВЛЕВО и без правой зоны `Tag`.
+      Сторона квадрата — `Height` контрола (как у `CheckBoxSquareRight`): экземпляр задаёт `Height`,
+      напр. `Height={Binding ActualHeight, ElementName=DirectoryBox}` — тогда квадрат = высота
+      текстового поля и масштабируется вместе с размером шрифта (`AppFonts`). Без `Height=…` числом
+      квадрат не растёт при большом кегле. Имя параметра — отдельной колонкой/`Content` снаружи;
+      `Content=""`. `BasedOn {x:Type CheckBox}`; `CheckBoxSquareRight` не трогаем.
+    -->
+    <Style x:Key="CheckBoxSquareLeft"
+           TargetType="CheckBox"
+           BasedOn="{StaticResource {x:Type CheckBox}}">
+        <Setter Property="Height" Value="24" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBox">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <!-- Квадрат прижат влево, слева стоит подпись снаружи; `Content` пусто. -->
+                        <Border x:Name="Box"
+                                Grid.Column="0"
+                                Width="{TemplateBinding Height}"
+                                Height="{TemplateBinding Height}"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Center"
+                                Background="{DynamicResource FieldBackground}"
+                                BorderBrush="{DynamicResource FieldBorder}"
+                                BorderThickness="1"
+                                CornerRadius="2"
+                                SnapsToDevicePixels="True">
+                            <Viewbox x:Name="Check"
+                                     Margin="5"
+                                     Stretch="Uniform"
+                                     Visibility="Hidden">
+                                <Path Data="M 2.5,7 L 5.5,10 L 10.5,4"
+                                      Stroke="{DynamicResource AccentStrong}"
+                                      StrokeThickness="1.8"
+                                      StrokeStartLineCap="Round"
+                                      StrokeEndLineCap="Round"
+                                      StrokeLineJoin="Round" />
+                            </Viewbox>
+                        </Border>
+                        <ContentPresenter x:Name="Label"
+                                          Grid.Column="1"
+                                          VerticalAlignment="Center"
+                                          RecognizesAccessKey="True" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Check" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Box" Property="Background" Value="{DynamicResource ControlHover}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource AccentStrong}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
+                            <Setter TargetName="Box" Property="Opacity" Value="0.55" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- ComboBox: белое поле + стрелка; выпадающий список — отдельное окно с белой рамкой -->
     <Style TargetType="ComboBox">
         <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
@@ -543,16 +614,48 @@
         <Setter Property="SnapsToDevicePixels" Value="True" />
         <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <!-- Клип обязателен: длинный выбранный пункт не вылезает за рамку и под стрелку. -->
+        <Setter Property="ClipToBounds" Value="True" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ComboBox">
-                    <Grid>
+                    <!--
+                      Контент-колонка `*`, стрелка `Auto` отдельной колонкой: текст не уезжает под стрелку.
+                      `ClipToBounds` + обрезка выбранного текста `CharacterEllipsis` (вложенный стиль
+                      TextBlock: ContentPresenter со строкой создаёт свой TextBlock без обрезки;
+                      у самого ComboBox свойства обрезки нет). Полный текст при переполнении — подсказкой
+                      `OverflowTip`, которая меряет текст отдельно и не зависит от применившейся обрезки.
+                      `PART_ContentPresenter` имя — точка замера `OverflowTip`, ловушка 63.
+                    -->
+                    <Grid ClipToBounds="True">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
                         <Border x:Name="Frame"
+                                Grid.ColumnSpan="2"
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
                                 CornerRadius="2" />
+                        <ContentPresenter x:Name="PART_ContentPresenter"
+                                          Grid.Column="0"
+                                          Margin="{TemplateBinding Padding}"
+                                          HorizontalAlignment="Stretch"
+                                          VerticalAlignment="Center"
+                                          Content="{TemplateBinding SelectionBoxItem}"
+                                          ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                          ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"
+                                          IsHitTestVisible="False">
+                            <ContentPresenter.Resources>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                    <Setter Property="TextWrapping" Value="NoWrap" />
+                                </Style>
+                            </ContentPresenter.Resources>
+                        </ContentPresenter>
                         <Path x:Name="Arrow"
+                              Grid.Column="1"
                               Width="9"
                               Height="6"
                               HorizontalAlignment="Right"
@@ -563,13 +666,6 @@
                               StrokeThickness="1.6"
                               StrokeStartLineCap="Round"
                               StrokeEndLineCap="Round" />
-                        <ContentPresenter Margin="{TemplateBinding Padding}"
-                                          HorizontalAlignment="Left"
-                                          VerticalAlignment="Center"
-                                          Content="{TemplateBinding SelectionBoxItem}"
-                                          ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
-                                          ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"
-                                          IsHitTestVisible="False" />
                         <!--
                           Переключатель клика. Сам ComboBox по клику поле не открывает: в
                           поставляемых шаблонах это делает ToggleButton, чей IsChecked записан
@@ -578,6 +674,7 @@
                           ComboBox напоказ.
                         -->
                         <ToggleButton x:Name="ToggleButton"
+                                      Grid.ColumnSpan="2"
                                       Focusable="False"
                                       ClickMode="Press"
                                       IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">

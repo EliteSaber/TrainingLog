@@ -118,6 +118,9 @@ public sealed partial class SettingsViewModel : LocalizedViewModel
         SavedWindowSizes = WindowSizesFromRows();
 
         RecalculateSizeStatus();
+
+        // Объект полностью собран: OnLocalized может перестраивать коллекции.
+        _constructed = true;
     }
 
     /// <summary>Сколько дней показывать.</summary>
@@ -252,7 +255,20 @@ public sealed partial class SettingsViewModel : LocalizedViewModel
     private int _selectedScale = FontRules.DefaultScalePercent;
 
     /// <summary>Пресеты масштаба: значения внутри границ <see cref="FontRules"/>, и ComboBox им верит заранее.</summary>
-    public static IReadOnlyList<int> ScaleOptions { get; } = [80, 90, 100, 110, 125, 150];
+    /// <remarks>
+    /// Пункт с двумя полями: <c>Value</c> пишется в <see cref="SelectedScale"/>, <c>Label</c> показывается
+    /// (со знаком процента). ComboBox: <c>DisplayMemberPath="Label"</c>, <c>SelectedValuePath="Value"</c>,
+    /// <c>SelectedValue</c>; само <see cref="SelectedScale"/> остаётся <c>int</c>.
+    /// </remarks>
+    public static IReadOnlyList<ScaleOption> ScaleOptions { get; } =
+    [
+        new ScaleOption(80, "80 %"),
+        new ScaleOption(90, "90 %"),
+        new ScaleOption(100, "100 %"),
+        new ScaleOption(110, "110 %"),
+        new ScaleOption(125, "125 %"),
+        new ScaleOption(150, "150 %"),
+    ];
 
     /// <summary>Гарнитура, записанная в файле на момент открытия окна.</summary>
     /// <remarks>
@@ -885,9 +901,18 @@ public sealed partial class SettingsViewModel : LocalizedViewModel
         new LanguageOption(LanguageRules.English, Loc.T("Language.English")),
     ];
 
+    // Базовый конструктор подписывает на AppLocale.Changed до заполнения полей; конкурентная
+    // смена языка (другая нить, параллельные тесты) иначе ловит недостроенный объект.
+    private bool _constructed;
+
     /// <inheritdoc />
     protected override void OnLocalized()
     {
+        if (!_constructed)
+        {
+            return;
+        }
+
         // Перестроить локализованные подписи, сохранив выбор; порядок как при открытии.
         var theme = _selectedTheme.Value;
         ThemeOptions = BuildThemeOptions();
@@ -929,6 +954,10 @@ public sealed partial class SettingsViewModel : LocalizedViewModel
 
 /// <summary>Пункт выбора языка: каноническое значение и подпись на самом языке.</summary>
 public sealed record LanguageOption(string Value, string Display);
+
+/// <summary>Пункт выбора масштаба кегля: число пишется в модель, подпись показывается.</summary>
+/// <remarks>Тот же приём «два поля у пункта», что у <see cref="ThemeOption"/>; значение остаётся <c>int</c>-процентом.</remarks>
+public sealed record ScaleOption(int Value, string Label);
 
 /// <summary>Пункт выбора темы: каноническое значение и подпись для окна.</summary>
 /// <remarks>

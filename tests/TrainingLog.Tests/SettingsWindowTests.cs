@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
 using System.Windows.Controls;
@@ -709,6 +710,244 @@ public sealed class SettingsWindowTests
             }
         });
     }
+
+    /// <summary>
+    /// Вкладка «Общие»: чекбокс — название в колонке 0, квадрат в колонке 1, квадрат прижат слева.
+    /// </summary>
+    [Fact]
+    public void Чекбокс_НазваниеКолонка0_КвадратКолонка1_Слева()
+    {
+        StaRunner.Run(() =>
+        {
+            using var settings = new TemporarySettings();
+            var window = OpenWindow(settings, tab: 0);
+
+            try
+            {
+                var box = (CheckBox)window.FindName("CollapseFiltersBox")!;
+
+                window.UpdateLayout();
+
+                Assert.Equal(1, Grid.GetColumn(box));
+                Assert.Equal(HorizontalAlignment.Left, box.HorizontalAlignment);
+                Assert.True(string.IsNullOrEmpty(box.Content?.ToString()));
+                Assert.True(box.Focusable);
+
+                // Название — в колонке 0 той же сетки.
+                var grid = Assert.IsType<Grid>(box.Parent);
+                var label = grid.Children.OfType<TextBlock>()
+                    .Single(t => Grid.GetColumn(t) == 0 && t.Text == Loc.T("Settings.CollapseFilters"));
+
+                Assert.NotNull(label);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    /// <summary>
+    /// Кнопки БД «Обзор…»/«Выбрать файл…» — иконки внутри контрольной ячейки, без третьей колонки.
+    /// </summary>
+    [Fact]
+    public void КнопкиБД_Иконки_БезТретьейКолонки_СтильКакУШестерёнки()
+    {
+        StaRunner.Run(() =>
+        {
+            using var settings = new TemporarySettings();
+            var window = OpenWindow(settings, tab: 0);
+
+            try
+            {
+                window.UpdateLayout();
+
+                foreach (var id in DbPickHotkeyIds)
+                {
+                    var button = ButtonByHotkeyId(window, id);
+
+                    // Не текстовая кнопка: содержимое — иконка, не надпись.
+                    Assert.IsNotType<string>(button.Content);
+
+                    // Стиль как у шестерёнки SettingsButton.
+                    Assert.Equal(8, button.Padding.Left);
+                    Assert.True(button.Focusable);
+
+                    // Имя переехало в подсказку + доступное имя.
+                    var expected = id == "Settings.PickDirectory"
+                        ? Loc.T("Common.Browse")
+                        : Loc.T("Common.PickFile");
+
+                    Assert.Equal(expected, button.ToolTip);
+                    Assert.Equal(expected, AutomationProperties.GetName(button));
+
+                    // Кнопка внутри контрольной ячейки `* | Auto`, а не третья колонка вкладки.
+                    var cell = Assert.IsType<Grid>(button.Parent);
+                    Assert.Equal(1, Grid.GetColumn(button));
+                    Assert.Equal(2, cell.ColumnDefinitions.Count);
+                    Assert.Equal(GridUnitType.Star, cell.ColumnDefinitions[0].Width.GridUnitType);
+                }
+
+                // Ни в одной секции нет третьей `Auto`-колонки под кнопки.
+                var sections = GeneralSections(window);
+
+                Assert.All(sections, section =>
+                {
+                    var inner = Assert.IsType<Grid>(section.Child);
+
+                    Assert.Equal(2, inner.ColumnDefinitions.Count);
+                });
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    /// <summary>Секции «Общие»: рамка как в EditPlanWindow, заголовок внутри, общий скоуп ширины.</summary>
+    [Fact]
+    public void Секции_РамкаКакВEditPlan_ЗаголовокВнутри_ОбщийСкоуп()
+    {
+        StaRunner.Run(() =>
+        {
+            using var settings = new TemporarySettings();
+            var window = OpenWindow(settings, tab: 0);
+
+            try
+            {
+                window.UpdateLayout();
+
+                var outer = GeneralScope(window);
+
+                Assert.True(Grid.GetIsSharedSizeScope(outer));
+                Assert.Equal(4, GeneralSections(window).Count);
+
+                foreach (var section in GeneralSections(window))
+                {
+                    Assert.Equal(1, section.BorderThickness.Left);
+                    Assert.Equal(PaletteColor(section, "LineStrong"), ((SolidColorBrush)section.BorderBrush).Color);
+                    Assert.Equal(new Thickness(4, 5, 4, 5), section.Padding);
+
+                    var inner = Assert.IsType<Grid>(section.Child);
+
+                    // заголовок внутри рамки, SemiBold, не параметр
+                    var header = inner.Children.OfType<TextBlock>()
+                        .Single(t => Grid.GetColumn(t) == 0 && t.FontWeight == FontWeights.SemiBold);
+
+                    Assert.NotNull(header);
+
+                    // колонка подписей: уже, перенос, общая ширина
+                    var label = inner.ColumnDefinitions[0];
+
+                    Assert.Equal(GridUnitType.Pixel, label.Width.GridUnitType);
+                    Assert.Equal(160, label.Width.Value);
+                    Assert.Equal(0, label.MinWidth);
+                    Assert.Equal("SettingsLabel", label.SharedSizeGroup);
+
+                    // две колонки, `*`
+                    Assert.Equal(2, inner.ColumnDefinitions.Count);
+                    Assert.Equal(GridUnitType.Star, inner.ColumnDefinitions[1].Width.GridUnitType);
+                }
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    /// <summary>Единый ритм 8 px на каждый элемент; горизонтальная прокрутка отключена.</summary>
+    [Fact]
+    public void Отступы8_ГоризонтальныйСкроллОтключён()
+    {
+        StaRunner.Run(() =>
+        {
+            using var settings = new TemporarySettings();
+            var window = OpenWindow(settings, tab: 0);
+
+            try
+            {
+                window.UpdateLayout();
+
+                // Параметры в секциях: подпись + контрол, отступ сверху 8 у контрола.
+                var days = (TextBox)window.FindName("DaysCountBox")!;
+
+                Assert.Equal(8, days.Margin.Top);
+                Assert.Equal(8, days.Margin.Left);
+
+                // Горизонтальный скролл отключён; вертикальный остаётся.
+                var tabs = (TabControl)window.FindName("SettingsTabs")!;
+                var scroll = Assert.IsType<ScrollViewer>(tabs.SelectedContent);
+
+                Assert.Equal(ScrollBarVisibility.Disabled, scroll.HorizontalScrollBarVisibility);
+                Assert.Equal(ScrollBarVisibility.Auto, scroll.VerticalScrollBarVisibility);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    /// <summary>В секции строки не схлопываются в одну строку сетки.</summary>
+    [Fact]
+    public void Секция_СтрокиНеВОднойСтроке()
+    {
+        StaRunner.Run(() =>
+        {
+            using var settings = new TemporarySettings();
+            var window = OpenWindow(settings, tab: 0);
+
+            try
+            {
+                window.UpdateLayout();
+
+                var days = (TextBox)window.FindName("DaysCountBox")!;
+                var check = (CheckBox)window.FindName("CollapseFiltersBox")!;
+
+                // число дней (строка 1) и чекбокс (строка 2) — разные строки
+                Assert.NotEqual(Grid.GetRow(days), Grid.GetRow(check));
+                Assert.Equal(1, Grid.GetRow(days));
+                Assert.Equal(2, Grid.GetRow(check));
+
+                // кнопка БД и поле — одна строка `*|Auto`
+                var pick = ButtonByHotkeyId(window, "Settings.PickDirectory");
+                var box = (TextBox)window.FindName("DirectoryBox")!;
+
+                Assert.Equal(Grid.GetRow(box), Grid.GetRow(pick));
+
+                // секция «Оформление»: параметры на РАЗНЫХ строках, не схлопываются в одну
+                var scale = (ComboBox)window.FindName("ScaleBox")!;
+                var theme = (ComboBox)window.FindName("ThemeBox")!;
+                var lang = (ComboBox)window.FindName("LanguageBox")!;
+
+                Assert.Equal(Grid.GetRow(scale) + 1, Grid.GetRow(theme));
+                Assert.Equal(Grid.GetRow(theme) + 1, Grid.GetRow(lang));
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    /// <summary>Адреса горячих клавиш кнопок выбора адреса базы.</summary>
+    private static readonly string[] DbPickHotkeyIds = ["Settings.PickDirectory", "Settings.PickFile"];
+
+    /// <summary>Внутренний скоуп секций вкладки «Общие».</summary>
+    private static Grid GeneralScope(Window window)
+    {
+        var tabs = (TabControl)window.FindName("SettingsTabs")!;
+        var scroll = Assert.IsType<ScrollViewer>(tabs.SelectedContent);
+        var frame = Assert.IsType<Border>(scroll.Content);
+
+        return Assert.IsType<Grid>(frame.Child);
+    }
+
+    /// <summary>Секции-рамки вкладки «Общие».</summary>
+    private static List<Border> GeneralSections(Window window) =>
+        [.. GeneralScope(window).Children.OfType<Border>()];
 
     /// <summary>Нажатие кнопки: тот же приём, что в HotkeyBinder.</summary>
     private static void Press(Button button)
