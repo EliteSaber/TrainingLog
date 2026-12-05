@@ -857,6 +857,40 @@ public sealed class SettingsWindowTests
         });
     }
 
+    /// <summary>
+    /// OverflowTip комбобокса показывает ОТОБРАЖАЕМЫЙ текст (DisplayMemberPath), а не сырой
+    /// `record.ToString` (`ScaleOption { Value = …, Label = … }`); не переполнено — подсказки нет.
+    /// </summary>
+    [Fact]
+    public void Комбобокс_ПодсказкаНеПоказываетСыройОбъект()
+    {
+        StaRunner.Run(() =>
+        {
+            using var settings = new TemporarySettings();
+            var window = OpenWindow(settings, tab: 0);
+
+            try
+            {
+                window.UpdateLayout();
+
+                var scale = (ComboBox)window.FindName("ScaleBox")!;
+
+                Pump(window);
+
+                // не переполнено -> подсказки нет вовсе; точно не `ScaleOption { … }`
+                var tip = scale.ToolTip as System.Windows.Controls.ToolTip;
+                var text = (tip?.Content as System.Windows.Controls.TextBlock)?.Text ?? string.Empty;
+
+                Assert.Null(scale.ToolTip);
+                Assert.False(text.Contains("ScaleOption", StringComparison.OrdinalIgnoreCase), text);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
     /// <summary>Единый ритм 8 px на каждый элемент; горизонтальная прокрутка отключена.</summary>
     [Fact]
     public void Отступы8_ГоризонтальныйСкроллОтключён()

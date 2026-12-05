@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Media3D;
 using System.Windows.Threading;
 
 namespace TrainingLog.Controls;
@@ -176,7 +177,11 @@ public static class OverflowTip
 
             case ComboBox combo:
             {
-                var text = combo.SelectionBoxItem?.ToString();
+                // Не `SelectionBoxItem.ToString()`: SelectionBoxItem — сырой объект пункта, а рендер
+                // применяет DisplayMemberPath/SelectionBoxItemStringFormat/шаблон. `record`-пункты
+                // (`ScaleOption`, `ThemeOption`, …) иначе дают мусор `X { Value = …, Display = … }`.
+                // Берём реально отображаемый текст — то же, что в закрытом комбобоксе, и им же мерим.
+                var text = DisplayedText(combo);
 
                 // Шаблон может быть ещё не применён; тогда мерить нечем — молчим, не падаем (ловушка 63).
                 var available = combo.Template?.FindName(ContentPresenterName, combo) is FrameworkElement presenter
@@ -202,6 +207,98 @@ public static class OverflowTip
                 break;
             }
         }
+    }
+
+    /// <summary>Реально отображаемый текст выбранного пункта комбобокса (то же, что видит пользователь).</summary>
+    /// <remarks>
+    /// Сначала читаем отрендеренный `TextBlock` внутри `PART_ContentPresenter` (`VisualTreeHelper`, ловушки
+    /// 25/26, 63): WPF уже применил `DisplayMemberPath`/`SelectionBoxItemStringFormat`/`ContentTemplate`.
+    /// `TextBlock.Text` не зависит от обрезки `TextTrimming`. Иначе разбираем `SelectionBoxItem` сами:
+    /// `SelectionBoxItemStringFormat`, `DisplayMemberPath`, `SelectionBoxItem?.ToString()`. `record`-пункты
+    /// не отдаём своим `ToString` (`X { Value = …, Display = … }`). Свой `SelectionBoxItemTemplate`, рисующий
+    /// не просто текст, вне контракта — тогда остаётся `fallback`. Не `SelectionBoxItem.ToString()`.
+    /// </remarks>
+    private static string DisplayedText(ComboBox combo)
+    {
+        if (combo.Template?.FindName(ContentPresenterName, combo) is FrameworkElement presenter
+            && FindTextBlock(presenter) is { } block
+            && block.Text.Length > 0)
+        {
+            return block.Text;
+        }
+
+        if (combo.SelectionBoxItem is not { } item)
+        {
+            return string.Empty;
+        }
+
+        if (item is string asString)
+        {
+            return ApplyStringFormat(combo, asString);
+        }
+
+        string raw;
+
+        if (string.IsNullOrEmpty(combo.DisplayMemberPath))
+        {
+            raw = item.ToString() ?? string.Empty;
+        }
+        else
+        {
+            raw = System.ComponentModel.TypeDescriptor.GetProperties(item)[combo.DisplayMemberPath]
+                    ?.GetValue(item)?.ToString()
+                ?? string.Empty;
+        }
+
+        return ApplyStringFormat(combo, raw);
+    }
+
+    /// <summary>Применить `SelectionBoxItemStringFormat`, если он задан (`{}{0}`/`{0}` + текст).</summary>
+    private static string ApplyStringFormat(ComboBox combo, string raw)
+    {
+        if (combo.SelectionBoxItemStringFormat is not { Length: > 0 } format || raw.Length == 0)
+        {
+            return raw;
+        }
+
+        // WPF-формат `{}{0}` — пустой стартовый набор; дальше обычный string.Format.
+        if (format.StartsWith("{}", System.StringComparison.Ordinal))
+        {
+            format = format[2..];
+        }
+
+        try
+        {
+            return string.Format(System.Globalization.CultureInfo.CurrentCulture, format, raw);
+        }
+        catch (System.FormatException)
+        {
+            return raw;
+        }
+    }
+
+    /// <summary>Первый `TextBlock` в поддереве; не-Visual узлы отсекаются (ловушка 25).</summary>
+    private static TextBlock? FindTextBlock(DependencyObject root)
+    {
+        if (root is not (Visual or Visual3D))
+        {
+            return null;
+        }
+
+        if (root is TextBlock textBlock)
+        {
+            return textBlock;
+        }
+
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)
+        {
+            if (FindTextBlock(VisualTreeHelper.GetChild(root, index)) is { } found)
+            {
+                return found;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>Ширина полного текста: пробный блок меряется тем же шрифтом и без ограничения ширины.</summary>
