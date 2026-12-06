@@ -261,8 +261,8 @@
                                       `Content=""`. БОЛЬШОЙ квадрат `CheckBoxSquareLeft` (копия `CheckBoxSquareRight`-визуала,
                                       квадрат `Box Width/Height=Height`, `HorizontalAlignment=Left`, без правой зоны `Tag`);
                                       квадрат = `Height`, `Height={Binding ActualHeight, ElementName=DirectoryBox}` — высота
-                                      текстового поля, масштабируется размером шрифта. `CheckBoxSquareRight` на главном
-                                      окне НЕ трогаем. `Focusable` не отключаем.
+                                      текстового поля, масштабируется размером шрифта.
+                                      `Focusable` не отключаем.
                                     -->
                                     <TextBlock Grid.Row="2"
                                                Grid.Column="0"

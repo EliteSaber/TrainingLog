@@ -496,20 +496,21 @@
                                     CornerRadius="2"
                                     SnapsToDevicePixels="True">
                                 <!--
-                                  Viewbox растягивает рычажок вместе с квадратом: тот же рисунок, что
-                                  в общем шаблоне, но при 24–36 px не выглядит крошкой в пустом поле.
+                                  `Stretch=Uniform` растягивает рычажок вместе с квадратом и центрирует
+                                  его: тот же рисунок, что в общем шаблоне, но при 24–36 px не выглядит крошкой.
                                 -->
-                                <Viewbox x:Name="Check"
-                                         Margin="5"
-                                         Stretch="Uniform"
-                                         Visibility="Hidden">
-                                    <Path Data="M 2.5,7 L 5.5,10 L 10.5,4"
-                                          Stroke="{DynamicResource AccentStrong}"
-                                          StrokeThickness="1.8"
-                                          StrokeStartLineCap="Round"
-                                          StrokeEndLineCap="Round"
-                                          StrokeLineJoin="Round" />
-                                </Viewbox>
+                                <Path x:Name="Check"
+                                      Data="M 2.5,7 L 5.5,10 L 10.5,4"
+                                      Stroke="{DynamicResource AccentStrong}"
+                                      StrokeThickness="1.8"
+                                      StrokeStartLineCap="Round"
+                                      StrokeEndLineCap="Round"
+                                      StrokeLineJoin="Round"
+                                      Stretch="Uniform"
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Center"
+                                      Margin="5"
+                                      Visibility="Hidden" />
                             </Border>
                         </Grid>
                     </Grid>
@@ -539,7 +540,7 @@
       напр. `Height={Binding ActualHeight, ElementName=DirectoryBox}` — тогда квадрат = высота
       текстового поля и масштабируется вместе с размером шрифта (`AppFonts`). Без `Height=…` числом
       квадрат не растёт при большом кегле. Имя параметра — отдельной колонкой/`Content` снаружи;
-      `Content=""`. `BasedOn {x:Type CheckBox}`; `CheckBoxSquareRight` не трогаем.
+      `Content=""`. `BasedOn {x:Type CheckBox}`.
     -->
     <Style x:Key="CheckBoxSquareLeft"
            TargetType="CheckBox"
@@ -566,17 +567,18 @@
                                 BorderThickness="1"
                                 CornerRadius="2"
                                 SnapsToDevicePixels="True">
-                            <Viewbox x:Name="Check"
-                                     Margin="5"
-                                     Stretch="Uniform"
-                                     Visibility="Hidden">
-                                <Path Data="M 2.5,7 L 5.5,10 L 10.5,4"
-                                      Stroke="{DynamicResource AccentStrong}"
-                                      StrokeThickness="1.8"
-                                      StrokeStartLineCap="Round"
-                                      StrokeEndLineCap="Round"
-                                      StrokeLineJoin="Round" />
-                            </Viewbox>
+                            <Path x:Name="Check"
+                                  Data="M 2.5,7 L 5.5,10 L 10.5,4"
+                                  Stroke="{DynamicResource AccentStrong}"
+                                  StrokeThickness="1.8"
+                                  StrokeStartLineCap="Round"
+                                  StrokeEndLineCap="Round"
+                                  StrokeLineJoin="Round"
+                                  Stretch="Uniform"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Center"
+                                  Margin="5"
+                                  Visibility="Hidden" />
                         </Border>
                         <ContentPresenter x:Name="Label"
                                           Grid.Column="1"

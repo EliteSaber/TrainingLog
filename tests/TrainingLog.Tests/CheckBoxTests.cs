@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using TrainingLog.Services;
 
 namespace TrainingLog.Tests;
@@ -16,6 +17,8 @@ namespace TrainingLog.Tests;
 [Collection(WpfTestGroup.Name)]
 public sealed class CheckBoxTests
 {
+    private static readonly string[] SquareStyles = { "CheckBoxSquareLeft", "CheckBoxSquareRight" };
+
     [Fact]
     public void Квадрат_ПоЦентруПоля_ИРавенВысотеКонтрола()
     {
@@ -56,13 +59,56 @@ public sealed class CheckBoxTests
         });
     }
 
+    [Fact]
+    public void Галочка_ЦентрированаВКвадрате_ДляОбоихКвадратныхСтилей()
+    {
+        StaRunner.Run(() =>
+        {
+            foreach (var styleKey in SquareStyles)
+            {
+                var box = CreateCheckBox(styleKey);
+                box.Content = "";
+                box.IsChecked = true;
+                box.Height = 30;
+
+                box.ApplyTemplate();
+                box.Measure(new Size(200, 30));
+                box.Arrange(new Rect(0, 0, 200, 30));
+                box.UpdateLayout();
+
+                var square = box.Template.FindName("Box", box) as Border;
+                var check = box.Template.FindName("Check", box) as UIElement;
+
+                Assert.NotNull(square);
+                Assert.NotNull(check);
+
+                var checkBounds = check!.TransformToAncestor(square!)
+                    .TransformBounds(VisualTreeHelper.GetDescendantBounds(check));
+
+                Assert.True(checkBounds.Width > 0 && checkBounds.Height > 0);
+
+                var checkCenterX = checkBounds.Left + (checkBounds.Width / 2);
+                var checkCenterY = checkBounds.Top + (checkBounds.Height / 2);
+                var diagnostic = $"style={styleKey}; square={square!.ActualWidth}x{square.ActualHeight}; check={check.RenderSize.Width}x{check.RenderSize.Height}; bounds={checkBounds}; center={checkCenterX},{checkCenterY}; origin={check.TranslatePoint(new Point(0, 0), square)}";
+
+                Assert.True(Math.Abs((square.ActualWidth / 2) - checkCenterX) <= 1, diagnostic);
+                Assert.True(Math.Abs((square.ActualHeight / 2) - checkCenterY) <= 1, diagnostic);
+            }
+        });
+    }
+
     private static CheckBox CreateCheckBox()
+    {
+        return CreateCheckBox("CheckBoxSquareRight");
+    }
+
+    private static CheckBox CreateCheckBox(string styleKey)
     {
         var box = new CheckBox { Content = "Показать все" };
 
         box.Resources.MergedDictionaries.Add(Load("Themes/Styles.xaml"));
         box.Resources.MergedDictionaries.Add(Load("Themes/Palette.Light.xaml"));
-        box.Style = (Style)box.FindResource("CheckBoxSquareRight");
+        box.Style = (Style)box.FindResource(styleKey);
 
         return box;
     }
