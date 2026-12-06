@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using TrainingLog.Controls;
@@ -87,7 +88,8 @@ public partial class SettingsWindow : Window
 
         // Список шрифтов — на выбранном пункте, а не с начала: выделение ставится до
         // применения шаблона и раскладки, и автоматическая прокрутка WPF тогда молча не
-        // срабатывает; прокрутка после раскладки. Только внутри списка.
+        // срабатывает; прокрутка после раскладки. Двигается только скролл списка, скролл
+        // всего окна не затрагивается.
         Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(ScrollSelectedFontIntoView));
     }
 
@@ -101,7 +103,55 @@ public partial class SettingsWindow : Window
 
         // Форсированная раскладка: ScrollIntoView до неё молча не срабатывает.
         FontList.UpdateLayout();
-        FontList.ScrollIntoView(selected);
+
+        // ScrollIntoView → BringIntoView поднимает всплывающее RequestBringIntoView, и ВСЕ предки-скроллеры
+        // подстраиваются, не только внутренний скролл списка. Двигаем только список; положение внешних
+        // скроллеров (вкладка целиком) запоминаем и возвращаем, плюс гасим всплытие события.
+        var outerScrolls = OuterScrollViewers(FontList)
+            .Select(viewer => (Viewer: viewer, Vertical: viewer.VerticalOffset, Horizontal: viewer.HorizontalOffset))
+            .ToList();
+
+        void OnRequestBringIntoView(object sender, RequestBringIntoViewEventArgs e) => e.Handled = true;
+
+        var handler = (RequestBringIntoViewEventHandler)OnRequestBringIntoView;
+
+        FontList.AddHandler(FrameworkElement.RequestBringIntoViewEvent, handler, handledEventsToo: true);
+
+        try
+        {
+            FontList.ScrollIntoView(selected);
+        }
+        finally
+        {
+            FontList.RemoveHandler(FrameworkElement.RequestBringIntoViewEvent, handler);
+        }
+
+        RestoreOuterScrolls(outerScrolls);
+
+        // WPF прокручивает внешние скроллеры ещё и отложенно (после раскладки): возвращаем положение ещё раз на фоне.
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => RestoreOuterScrolls(outerScrolls)));
+    }
+
+    /// <summary>Вернуть внешним скроллерам сохранённое положение.</summary>
+    private static void RestoreOuterScrolls(IReadOnlyList<(ScrollViewer Viewer, double Vertical, double Horizontal)> scrolls)
+    {
+        foreach (var (viewer, vertical, horizontal) in scrolls)
+        {
+            viewer.ScrollToVerticalOffset(vertical);
+            viewer.ScrollToHorizontalOffset(horizontal);
+        }
+    }
+
+    /// <summary>Предки-скроллеры над элементом; внутренний скроллер списка — потомок, в обход не попадает.</summary>
+    private static IEnumerable<ScrollViewer> OuterScrollViewers(DependencyObject element)
+    {
+        for (var parent = VisualTreeHelper.GetParent(element); parent is not null; parent = VisualTreeHelper.GetParent(parent))
+        {
+            if (parent is ScrollViewer viewer)
+            {
+                yield return viewer;
+            }
+        }
     }
 
     /// <summary>

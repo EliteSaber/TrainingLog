@@ -712,6 +712,87 @@ public sealed class SettingsWindowTests
     }
 
     /// <summary>
+    /// Прокрутка списка шрифтов к выбранному пункту при открытии двигает только скролл списка,
+    /// не общий скролл вкладки.
+    /// </summary>
+    /// <remarks>
+    /// <c>ScrollIntoView</c> поднимает <c>RequestBringIntoView</c>, который всплывает ко всем предкам-скроллерам;
+    /// без защиты внешний <c>ScrollViewer</c> вкладки «Общие» сдвигается на открытии. Окно уменьшено
+    /// до минимума, чтобы внешний скролл был доступен; выбран последний шрифт, чтобы внутренний список
+    /// обязан был прокрутиться.
+    /// </remarks>
+    [Fact]
+    public void Шрифт_ПрокруткаСпискаНеДвигаетОбщийСкролл()
+    {
+        StaRunner.Run(() =>
+        {
+            using var settings = new TemporarySettings();
+            var viewModel = new SettingsViewModel(settings.Store);
+            var window = new SettingsWindow(viewModel, new HotkeyService(settings.Store));
+
+            // Палитра в окне: без неё ссылка DynamicResource не разрешается (ловушка 6).
+            window.Resources.MergedDictionaries.Add(LoadPalette());
+
+            window.WindowStartupLocation = WindowStartupLocation.Manual;
+            window.Left = -32000;
+            window.Top = -32000;
+            window.ShowActivated = false;
+
+            // Высота заведомо мала: внешний скролл вкладки «Общие» доступен.
+            window.Height = window.MinHeight;
+
+            // Выбранный пункт — последний в списке: внутренний скролл обязан сработать.
+            viewModel.SelectedFont = viewModel.FilteredFonts[^1];
+
+            try
+            {
+                window.Show();
+                window.UpdateLayout();
+
+                var tabs = (TabControl)window.FindName("SettingsTabs")!;
+                tabs.SelectedIndex = 0;
+                window.UpdateLayout();
+
+                Pump(window);
+                window.UpdateLayout();
+
+                var outer = Assert.IsType<ScrollViewer>(tabs.SelectedContent);
+                Assert.True(outer.ScrollableHeight > 0, "Внешний скролл недоступен, проверять смещение не на чем.");
+
+                // Общий скролл окна не тронут.
+                Assert.Equal(0, outer.VerticalOffset, 3);
+
+                // Внутренний скролл списка (свой ScrollViewer в шаблоне) на месте — двигается только он.
+                var fontList = (ListBox)window.FindName("FontList")!;
+                Assert.NotNull(FindScrollViewer(fontList));
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    /// <summary>Первый <see cref="ScrollViewer"/> в поддереве (внутренний скролл списка).</summary>
+    private static ScrollViewer? FindScrollViewer(DependencyObject root)
+    {
+        if (root is ScrollViewer viewer)
+        {
+            return viewer;
+        }
+
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)
+        {
+            if (FindScrollViewer(VisualTreeHelper.GetChild(root, index)) is { } found)
+            {
+                return found;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// Вкладка «Общие»: чекбокс — название в колонке 0, квадрат в колонке 1, квадрат прижат слева.
     /// </summary>
     [Fact]
