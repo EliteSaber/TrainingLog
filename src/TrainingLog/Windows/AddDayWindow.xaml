@@ -532,6 +532,12 @@
                       Растягивается поле само, без VerticalAlignment: Expander по умолчанию Stretch,
                       его ContentPresenter отдаёт остаток обоим вложенным уровням.
 
+                      VerticalContentAlignment="Top" перекрывает неявный стиль поля: у TextBox в
+                      Controls.xaml содержимое центрируется по вертикали, и первая строка
+                      многострочного примечания вставала бы посреди поля. Центрирование стиля
+                      нужно однострочным полям (шапка, ячейки подходов, поля параметров),
+                      поэтому переопределение стоит на самом поле, а не в стиле.
+
                       Ширину задаёт колонка *. HorizontalAlignment не задан намеренно: центрированный
                       элемент меряется под своё содержимое, и перенос перестал бы работать
                       (ловушка 35).
@@ -561,6 +567,7 @@
                         -->
                         <TextBox AcceptsReturn="True"
                                  Padding="4,3"
+                                 VerticalContentAlignment="Top"
                                  TextWrapping="Wrap"
                                  VerticalScrollBarVisibility="Auto"
                                  Text="{Binding Current.NoteText,

@@ -214,6 +214,10 @@ public sealed class AddDayWindowTests
                     var noteBox = FindVisualChild<TextBox>(window, box => box.AcceptsReturn);
                     Assert.NotNull(noteBox);
 
+                    // Примечание многострочное: содержимое начинается сверху, а не по центру.
+                    // Центрирование приходит из неявного стиля TextBox в Controls.xaml.
+                    Assert.Equal(VerticalAlignment.Top, noteBox!.VerticalContentAlignment);
+
                     noteBox!.Text = "что-то написали";
 
                     Assert.Equal("что-то написали", viewModel.Current.NoteText);
